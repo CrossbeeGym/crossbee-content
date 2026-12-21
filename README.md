@@ -87,8 +87,8 @@ working when people leave, and it can be generated so it **never expires**.
 business requires expiring tokens, choose 60 days and also set: repository variable `IG_TOKEN_EXPIRES` = `true`,
 variable `META_APP_ID` (the app id, App settings → Basic), secret `META_APP_SECRET` (the app secret, same page) and
 secret `SECRETS_PAT` (step 4). The weekly run then refreshes the token (Meta's `fb_exchange_token` exchange with
-`set_token_expires_in_60_days=true`) and stores the new one. `META_APP_ID` + `META_APP_SECRET` alone (without
-`IG_TOKEN_EXPIRES`) only let the health check print the expiry date.
+`set_token_expires_in_60_days=true`) before the check, stores the new one, and checks that new token.
+`META_APP_ID` + `META_APP_SECRET` alone (without `IG_TOKEN_EXPIRES`) only let the health check print the expiry date.
 
 Not available with `instagram_basic`: other accounts' profiles (`business_discovery`) and posts the club is tagged in
 (`tags`) answer error #10. That is why coach names and photos stay in `curated.json`.

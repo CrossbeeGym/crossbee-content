@@ -163,8 +163,12 @@ def cmd_validate(args) -> None:
 
 def cmd_check_token(args) -> None:
     """Exit status 1 (a red run) when the token cannot read the account or expires within EXPIRY_WARNING_DAYS."""
+    token = _token()
+    # Secrets are read when the job starts, so a token refreshed earlier in the same run reaches the check as a file.
+    if args.token_file and Path(args.token_file).is_file():
+        token = Path(args.token_file).read_text(encoding="utf-8").strip() or token
     try:
-        result = graph.check_token(_token(), _ig_user_id(), app_token=_app_token())
+        result = graph.check_token(token, _ig_user_id(), app_token=_app_token())
     except graph.GraphError as error:
         sys.exit(f"token health check FAILED: {error}")
     expires_at = result["expires_at"]
@@ -230,6 +234,7 @@ def main(argv: list[str] | None = None) -> None:
     validate.set_defaults(run=cmd_validate)
 
     health = commands.add_parser("check-token", help="weekly health check of IG_ACCESS_TOKEN (fails loudly)")
+    health.add_argument("--token-file", help="check this token (written by refresh-token) instead, when the file exists")
     health.set_defaults(run=cmd_check_token)
 
     refresh = commands.add_parser("refresh-token", help="expiring tokens only: refresh IG_ACCESS_TOKEN into a file")

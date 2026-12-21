@@ -80,11 +80,11 @@ class BuildCommandTest(unittest.TestCase):
 class TokenCommandsTest(unittest.TestCase):
     ENV = {"IG_ACCESS_TOKEN": "TOKEN", "IG_USER_ID": "17841400000000000"}
 
-    def check(self, result=None, error=None, env=None):
+    def check(self, result=None, error=None, env=None, argv=()):
         side_effect = error or (lambda *args, **kwargs: result)
         with mock.patch.dict("os.environ", env or self.ENV, clear=True), \
                 mock.patch.object(graph, "check_token", side_effect=side_effect) as check_token:
-            output = run("check-token")
+            output = run("check-token", *argv)
         return output, check_token
 
     def test_healthy_never_expiring_token(self):
@@ -111,6 +111,28 @@ class TokenCommandsTest(unittest.TestCase):
         with self.assertRaises(SystemExit) as raised:
             self.check({"username": "x", "expires_at": 0}, env={"IG_ACCESS_TOKEN": "TOKEN"})
         self.assertIn("IG_USER_ID", str(raised.exception.code))
+
+    def test_check_reads_the_refreshed_token_file_when_it_exists(self):
+        healthy = {"username": "x", "expires_at": 0}
+        with tempfile.TemporaryDirectory() as tmp:
+            token_file = Path(tmp) / "ig-token"
+            _, check_token = self.check(healthy, argv=("--token-file", str(token_file)))
+            self.assertEqual(check_token.call_args.args[0], "TOKEN")
+            token_file.write_text("REFRESHED\n", encoding="utf-8")
+            _, check_token = self.check(healthy, argv=("--token-file", str(token_file)))
+            self.assertEqual(check_token.call_args.args[0], "REFRESHED")
+
+    def test_workflow_refreshes_before_the_expiry_check(self):
+        # PIPE-1: check-token fails 14 days before expiry, so a refresh after it never ran for a token close to its end.
+        workflow = (Path(__file__).resolve().parents[1] / ".github" / "workflows" / "token-health.yml").read_text(
+            encoding="utf-8")
+        steps = {block.split("\n", 1)[0].strip(): block for block in workflow.split("      - name: ")[1:]}
+        names = list(steps)
+        self.assertLess(names.index("Refresh the Instagram token"), names.index("Check the Instagram token"))
+        check_step = steps["Check the Instagram token"]
+        self.assertIn("always()", check_step)
+        self.assertIn('--token-file "$RUNNER_TEMP/ig-token"', check_step)
+        self.assertIn('--out "$RUNNER_TEMP/ig-token"', steps["Refresh the Instagram token"])
 
     def test_refresh_needs_the_app_secret(self):
         with mock.patch.dict("os.environ", self.ENV, clear=True), self.assertRaises(SystemExit) as raised:
