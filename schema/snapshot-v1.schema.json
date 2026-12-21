@@ -1,0 +1,261 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://crossbeegym.github.io/crossbee-content/v1/snapshot.schema.json",
+  "title": "Crossbee content snapshot v1",
+  "description": "Producer contract (ADR 0003, plan section 2.5). Producers must not emit unknown fields; the app ignores unknown fields. Breaking changes publish v2/snapshot.json.",
+  "type": "object",
+  "required": ["schemaVersion", "generatedAt", "source", "club", "contacts", "hours", "notices", "posts", "team", "prices", "rules"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "generatedAt": { "type": "string", "format": "date-time" },
+    "source": {
+      "description": "fixture: test data; curated: curated.json only (no Instagram token); instagram: curated.json merged with Instagram.",
+      "enum": ["fixture", "curated", "instagram"]
+    },
+    "club": {
+      "type": "object",
+      "required": ["name", "instagram", "bio", "avatarUrl", "website"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "$ref": "#/$defs/nonEmpty" },
+        "instagram": { "$ref": "#/$defs/handle" },
+        "bio": { "type": ["string", "null"], "description": "Instagram biography, single language as posted." },
+        "avatarUrl": { "$ref": "#/$defs/nullableUrl" },
+        "website": { "type": ["string", "null"], "pattern": "^https?://" }
+      }
+    },
+    "contacts": {
+      "type": "object",
+      "required": ["receptionPhone", "telegram", "address", "location"],
+      "additionalProperties": false,
+      "properties": {
+        "receptionPhone": { "type": "string", "pattern": "^\\+[0-9]{9,15}$" },
+        "telegram": { "$ref": "#/$defs/handle" },
+        "address": { "$ref": "#/$defs/localized" },
+        "location": {
+          "type": "object",
+          "required": ["lat", "lng"],
+          "additionalProperties": false,
+          "properties": {
+            "lat": { "type": "number", "minimum": -90, "maximum": 90 },
+            "lng": { "type": "number", "minimum": -180, "maximum": 180 }
+          }
+        }
+      }
+    },
+    "hours": {
+      "type": "object",
+      "required": ["timeZone", "weekly", "exceptions"],
+      "additionalProperties": false,
+      "properties": {
+        "timeZone": { "const": "Europe/Kyiv" },
+        "weekly": {
+          "description": "A day that is absent is closed. A day may appear more than once (a break between ranges).",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["day", "open", "close"],
+            "additionalProperties": false,
+            "properties": {
+              "day": { "enum": ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"] },
+              "open": { "$ref": "#/$defs/time" },
+              "close": { "$ref": "#/$defs/time" }
+            }
+          }
+        },
+        "exceptions": {
+          "description": "Overrides the weekly hours for one date: closed, or other hours.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["date", "closed", "note"],
+            "additionalProperties": false,
+            "properties": {
+              "date": { "$ref": "#/$defs/date" },
+              "closed": { "type": "boolean" },
+              "open": { "$ref": "#/$defs/time" },
+              "close": { "$ref": "#/$defs/time" },
+              "note": { "$ref": "#/$defs/nullableLocalized" }
+            },
+            "if": { "properties": { "closed": { "const": false } } },
+            "then": { "required": ["open", "close"] }
+          }
+        }
+      }
+    },
+    "notices": {
+      "description": "Already-ended notices are dropped by the producer; the app shows a notice while startsOn <= today <= endsOn (club time zone).",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "text", "startsOn", "endsOn", "severity", "postId"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "text": { "$ref": "#/$defs/noticeText" },
+          "startsOn": { "$ref": "#/$defs/date" },
+          "endsOn": { "$ref": "#/$defs/date" },
+          "severity": { "enum": ["info", "warning"] },
+          "postId": { "type": ["string", "null"], "description": "posts[].id of the Instagram post the notice came from; null for curated notices and for an Instagram notice whose post could not be published (its media failed to copy). Do not use it to tell curated from Instagram notices." }
+        }
+      }
+    },
+    "posts": {
+      "description": "Newest first. Today's WOD and the current schedule are the newest post of that kind.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "kind", "caption", "permalink", "publishedAt", "media"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "kind": { "enum": ["news", "wod", "schedule", "notice", "event"] },
+          "caption": { "type": ["string", "null"], "description": "Single language as posted; #crossbee_* tags and the notice date marker removed." },
+          "permalink": { "type": "string", "pattern": "^https://www\\.instagram\\.com/" },
+          "publishedAt": { "type": "string", "format": "date-time" },
+          "media": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "$ref": "#/$defs/media" }
+          },
+          "teamIds": {
+            "description": "Optional (added after the first v1 sample; absent = []). team[].id of the coaches the caption @mentions, caption order.",
+            "type": "array",
+            "items": { "$ref": "#/$defs/id" }
+          }
+        }
+      }
+    },
+    "stories": {
+      "description": "Optional (added after the first v1 sample; absent = []). Live Instagram stories for a stories ring, newest first. Hide a story once expiresAt has passed (a cached or bundled snapshot outlives it); open permalink to view it.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "type", "thumbnailUrl", "width", "height", "permalink", "publishedAt", "expiresAt"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "type": { "enum": ["image", "video"] },
+          "thumbnailUrl": { "$ref": "#/$defs/nullableUrl", "description": "Re-hosted image, or the still of a video (videos are not re-hosted); null when there is none: show the club avatar." },
+          "width": { "type": ["integer", "null"], "minimum": 1 },
+          "height": { "type": ["integer", "null"], "minimum": 1 },
+          "permalink": { "type": "string", "pattern": "^https://www\\.instagram\\.com/" },
+          "publishedAt": { "type": "string", "format": "date-time" },
+          "expiresAt": { "type": "string", "format": "date-time", "description": "publishedAt + 24 hours." }
+        }
+      }
+    },
+    "team": {
+      "description": "Only people who gave consent reach the snapshot.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "role", "photoUrl", "instagram"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "name": { "$ref": "#/$defs/nonEmpty" },
+          "role": { "$ref": "#/$defs/localized" },
+          "photoUrl": { "$ref": "#/$defs/nullableUrl" },
+          "instagram": { "oneOf": [{ "$ref": "#/$defs/handle" }, { "type": "null" }] }
+        }
+      }
+    },
+    "prices": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "title", "priceUah", "note"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "title": { "$ref": "#/$defs/localized" },
+          "priceUah": { "type": "integer", "minimum": 0 },
+          "note": { "$ref": "#/$defs/nullableLocalized" }
+        }
+      }
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "question", "answer"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "question": { "$ref": "#/$defs/localized" },
+          "answer": { "$ref": "#/$defs/localized" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "nonEmpty": { "type": "string", "minLength": 1 },
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9_-]+$" },
+    "handle": { "type": "string", "pattern": "^[A-Za-z0-9_.]{1,64}$", "description": "Without @ and without a URL." },
+    "date": { "type": "string", "format": "date" },
+    "time": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" },
+    "url": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(https://|[a-z0-9][a-z0-9._/-]*$)",
+      "description": "Absolute https URL, or a path relative to the snapshot URL (images/<name>)."
+    },
+    "nullableUrl": { "oneOf": [{ "$ref": "#/$defs/url" }, { "type": "null" }] },
+    "localized": {
+      "description": "Curated text: uk and en required, other supported languages optional. Russian is never allowed. The app picks the device language, then en, then uk.",
+      "type": "object",
+      "required": ["uk", "en"],
+      "additionalProperties": false,
+      "properties": {
+        "uk": { "$ref": "#/$defs/nonEmpty" },
+        "en": { "$ref": "#/$defs/nonEmpty" },
+        "pl": { "$ref": "#/$defs/nonEmpty" },
+        "sk": { "$ref": "#/$defs/nonEmpty" },
+        "lt": { "$ref": "#/$defs/nonEmpty" },
+        "de": { "$ref": "#/$defs/nonEmpty" },
+        "hu": { "$ref": "#/$defs/nonEmpty" },
+        "ro": { "$ref": "#/$defs/nonEmpty" },
+        "it": { "$ref": "#/$defs/nonEmpty" },
+        "fr": { "$ref": "#/$defs/nonEmpty" },
+        "es": { "$ref": "#/$defs/nonEmpty" }
+      }
+    },
+    "nullableLocalized": { "oneOf": [{ "$ref": "#/$defs/localized" }, { "type": "null" }] },
+    "noticeText": {
+      "description": "Like localized, but only uk is required: Instagram notices carry the caption under uk only (the language the club posts in). Curated notices always carry uk and en (the pipeline refuses curated.json otherwise).",
+      "type": "object",
+      "required": ["uk"],
+      "additionalProperties": false,
+      "properties": {
+        "uk": { "$ref": "#/$defs/nonEmpty" },
+        "en": { "$ref": "#/$defs/nonEmpty" },
+        "pl": { "$ref": "#/$defs/nonEmpty" },
+        "sk": { "$ref": "#/$defs/nonEmpty" },
+        "lt": { "$ref": "#/$defs/nonEmpty" },
+        "de": { "$ref": "#/$defs/nonEmpty" },
+        "hu": { "$ref": "#/$defs/nonEmpty" },
+        "ro": { "$ref": "#/$defs/nonEmpty" },
+        "it": { "$ref": "#/$defs/nonEmpty" },
+        "fr": { "$ref": "#/$defs/nonEmpty" },
+        "es": { "$ref": "#/$defs/nonEmpty" }
+      }
+    },
+    "media": {
+      "type": "object",
+      "required": ["type", "url", "thumbnailUrl", "width", "height"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "enum": ["image", "video"] },
+        "url": { "$ref": "#/$defs/nullableUrl", "description": "Re-hosted image; null for videos (Reels and carousel videos are not re-hosted: show thumbnailUrl with a play badge and open the post permalink)." },
+        "thumbnailUrl": { "$ref": "#/$defs/nullableUrl", "description": "Re-hosted still of a video; null for images." },
+        "width": { "type": ["integer", "null"], "minimum": 1, "description": "Pixels of the re-hosted file (url, or thumbnailUrl for videos); null when unknown." },
+        "height": { "type": ["integer", "null"], "minimum": 1 }
+      },
+      "if": { "properties": { "type": { "const": "image" } } },
+      "then": { "properties": { "url": { "$ref": "#/$defs/url" } } },
+      "else": { "properties": { "thumbnailUrl": { "$ref": "#/$defs/url" } } }
+    }
+  }
+}

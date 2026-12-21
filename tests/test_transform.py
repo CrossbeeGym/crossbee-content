@@ -1,0 +1,386 @@
+import contextlib
+import datetime
+import hashlib
+import io
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from pipeline import images, schema, transform
+from tests.support import SCHEMA, StubDownload, curated, fake_jpeg, load
+
+NOW = datetime.datetime(2026, 12, 21, 10, 0, tzinfo=datetime.timezone.utc)
+D = datetime.date
+
+
+class NoticeDatesTest(unittest.TestCase):
+    def test_range_across_new_year_posted_before(self):
+        self.assertEqual(transform.parse_notice_dates("[31.12–02.01] Свята", D(2026, 12, 28)), (D(2026, 12, 31), D(2027, 1, 2)))
+
+    def test_range_across_new_year_posted_inside_it(self):
+        self.assertEqual(transform.parse_notice_dates("[31.12–02.01]", D(2027, 1, 1)), (D(2026, 12, 31), D(2027, 1, 2)))
+
+    def test_start_in_next_year_when_posted_in_december(self):
+        self.assertEqual(transform.parse_notice_dates("[02.01-03.01]", D(2026, 12, 30)), (D(2027, 1, 2), D(2027, 1, 3)))
+
+    def test_hyphen_em_dash_and_spaces_are_accepted(self):
+        expected = (D(2026, 12, 1), D(2026, 12, 3))
+        for marker in ("[01.12-03.12]", "[1.12 — 3.12]", "[ 01.12 – 03.12 ]"):
+            self.assertEqual(transform.parse_notice_dates(marker, D(2026, 11, 30)), expected, marker)
+
+    def test_single_day(self):
+        self.assertEqual(transform.parse_notice_dates("Closed [08.03]", D(2027, 3, 1)), (D(2027, 3, 8), D(2027, 3, 8)))
+
+    def test_end_on_29_february_of_the_next_leap_year(self):
+        self.assertEqual(transform.parse_notice_dates("[20.12–29.02]", D(2027, 12, 15)), (D(2027, 12, 20), D(2028, 2, 29)))
+
+    def test_first_bracket_with_valid_dates_wins(self):
+        caption = "Працюємо [10.00–15.00], а [31.12] зачинено"
+        self.assertEqual(transform.parse_notice_dates(caption, D(2026, 12, 20)), (D(2026, 12, 31), D(2026, 12, 31)))
+        start, end, span = transform.notice_marker(caption, D(2026, 12, 20))
+        self.assertEqual(transform.clean_caption(caption, span), "Працюємо [10.00–15.00], а зачинено")
+
+    def test_no_marker_or_impossible_date_is_none(self):
+        self.assertIsNone(transform.parse_notice_dates("Closed on 31.12", D(2026, 12, 1)))
+        self.assertIsNone(transform.parse_notice_dates("[31.02–01.03]", D(2027, 2, 1)))
+        self.assertIsNone(transform.parse_notice_dates("[01.12–31.02]", D(2026, 12, 1)))
+
+
+class ClassifyTest(unittest.TestCase):
+    day = D(2026, 12, 20)
+
+    def kind(self, caption):
+        return transform.classify(caption, self.day)[0]
+
+    def test_each_hashtag(self):
+        self.assertEqual(self.kind("[31.12–02.01] Holiday hours #crossbee_notice"), "notice")
+        self.assertEqual(self.kind("AMRAP #crossbee_wod"), "wod")
+        self.assertEqual(self.kind("January #crossbee_schedule"), "schedule")
+        self.assertEqual(self.kind("Party #crossbee_event"), "event")
+        self.assertEqual(self.kind("Hello #crossfit"), "news")
+        self.assertEqual(self.kind(None), "news")
+
+    def test_case_insensitive_and_whole_tag_only(self):
+        self.assertEqual(self.kind("#CrossBee_WOD"), "wod")
+        self.assertEqual(self.kind("#crossbee_wodnesday"), "news")
+
+    def test_notice_without_dates_is_news(self):
+        self.assertEqual(self.kind("New lockers #crossbee_notice"), "news")
+
+    def test_notice_without_text_is_news(self):
+        self.assertEqual(self.kind("[31.12–02.01] #crossbee_notice"), "news")
+
+    def test_priority_when_several_tags(self):
+        self.assertEqual(self.kind("[31.12] Closed #crossbee_wod #crossbee_notice"), "notice")
+        self.assertEqual(self.kind("#crossbee_event #crossbee_wod"), "wod")
+
+    def test_caption_cleanup(self):
+        caption = "[31.12–02.01]  Свята  #crossbee_notice\n\n\n\nДеталі"
+        self.assertEqual(transform.clean_caption(caption, (0, 13)), "Свята\n\nДеталі")
+        self.assertEqual(transform.clean_caption("[1.1] keeps brackets #crossbee_wod"), "[1.1] keeps brackets")
+        self.assertIsNone(transform.clean_caption("#crossbee_wod"))
+
+    def test_notice_text_is_first_paragraph_and_capped(self):
+        self.assertEqual(transform.notice_text("Line one\nline two\n\nSecond paragraph"), "Line one line two")
+        long_text = transform.notice_text("x" * 500)
+        self.assertEqual(len(long_text), transform.NOTICE_MAX_CHARS)
+        self.assertTrue(long_text.endswith("…"))
+
+
+def STUB_NAME(stem: str) -> str:  # noqa: N802 - reads like the constant names it stands for
+    """The re-hosted name of a StubDownload image (every stub download returns the same bytes)."""
+    return images.hosted_name(stem, fake_jpeg(1080, 1350))
+
+
+class HostedNameTest(unittest.TestCase):
+    def test_name_carries_a_content_hash(self):
+        data = fake_jpeg(1080, 1350)
+        self.assertRegex(images.hosted_name("team-coach-a", data), r"^team-coach-a-[0-9a-f]{12}\.jpg$")
+        self.assertEqual(images.hosted_name("team-coach-a", data)[len("team-coach-a-"):-4], hashlib.sha256(data).hexdigest()[:12])
+
+    def test_a_new_picture_under_the_same_stem_gets_a_new_name(self):
+        old = images.hosted_name("team-coach-a", fake_jpeg(1080, 1350))
+        new = images.hosted_name("team-coach-a", fake_jpeg(640, 640))
+        self.assertNotEqual(old, new)
+
+    def test_the_same_picture_keeps_its_name(self):
+        self.assertEqual(images.hosted_name("avatar", fake_jpeg(10, 10)), images.hosted_name("avatar", fake_jpeg(10, 10)))
+
+    def test_the_store_writes_the_hashed_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = images.ImageStore(Path(tmp) / "v1", lambda url: fake_jpeg(1080, 1350))
+            url, width, height = store.host("https://example.com/x.jpg", "team-coach-a")
+            self.assertEqual(url, f"images/{STUB_NAME('team-coach-a')}")
+            self.assertTrue((Path(tmp) / "v1" / url).is_file())
+            self.assertEqual((width, height), (1080, 1350))
+
+
+class BuildSnapshotTest(unittest.TestCase):
+    def build(self, download=None, me="default", pages=None, data=None, stories="default"):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.download = download or StubDownload()
+        store = images.ImageStore(Path(self.tmp.name) / "v1", self.download)
+        me = load("profile.json") if me == "default" else me
+        pages = [load("media.json"), load("media-page-2.json")] if pages is None else pages
+        stories = load("stories.json") if stories == "default" else stories
+        return transform.build_snapshot(data or curated(), me, pages, store.host, NOW, stories_page=stories)
+
+    def test_fixture_build_is_valid(self):
+        snapshot = self.build()
+        self.assertEqual(schema.validate(snapshot, SCHEMA), [])
+        self.assertEqual(transform.semantic_errors(snapshot), [])
+        self.assertEqual(snapshot["source"], "instagram")
+        self.assertEqual(snapshot["generatedAt"], "2026-12-21T10:00:00Z")
+
+    def test_posts_from_both_pages_newest_first_with_every_kind(self):
+        posts = self.build()["posts"]
+        self.assertEqual(len(posts), 9)
+        self.assertEqual([p["publishedAt"] for p in posts], sorted((p["publishedAt"] for p in posts), reverse=True))
+        self.assertEqual({p["kind"] for p in posts}, {"news", "wod", "schedule", "notice", "event"})
+        self.assertEqual(posts[0]["publishedAt"], "2026-12-21T05:30:00Z")
+
+    def test_media_urls_are_rewritten_and_videos_keep_only_a_thumbnail(self):
+        snapshot = self.build()
+        by_id = {p["id"]: p for p in snapshot["posts"]}
+        carousel = by_id["17900000000000002"]["media"]
+        self.assertEqual([m["type"] for m in carousel], ["image", "image", "video"])
+        self.assertEqual(carousel[0], {"type": "image", "url": f"images/{STUB_NAME('17900000000000002-0')}", "thumbnailUrl": None,
+                                       "width": 1080, "height": 1350})
+        self.assertEqual(carousel[2]["url"], None)
+        self.assertEqual(carousel[2]["thumbnailUrl"], f"images/{STUB_NAME('17900000000000002-2')}")
+        reel = by_id["17900000000000003"]["media"]
+        self.assertEqual(reel[0]["type"], "video")
+        self.assertTrue(all(".mp4" not in url for url in self.download.requested), "videos are never downloaded")
+        text = json.dumps(snapshot)
+        self.assertNotIn("cdninstagram", text)
+        self.assertNotIn("access_token", text)
+        self.assertNotIn("FAKE_TOKEN", text)
+        written = sorted(p.name for p in (Path(self.tmp.name) / "v1" / "images").iterdir())
+        self.assertIn(STUB_NAME("17900000000000002-2"), written)
+
+    def test_notices_merge_curated_and_instagram_and_drop_ended_ones(self):
+        notices = self.build()["notices"]
+        self.assertEqual([n["id"] for n in notices], ["new-coach", "ig-17900000000000002", "water-maintenance"])
+        instagram = notices[1]
+        self.assertEqual(instagram["startsOn"], "2026-12-31")
+        self.assertEqual(instagram["endsOn"], "2027-01-02")
+        self.assertEqual(instagram["postId"], "17900000000000002")
+        self.assertEqual(instagram["severity"], "warning")
+        self.assertEqual(instagram["text"], {"uk": "Святковий графік роботи клубу (фікстура). Деталі в каруселі."})
+
+    def test_ended_instagram_notice_stays_a_notice_post(self):
+        by_id = {p["id"]: p for p in self.build()["posts"]}
+        self.assertEqual(by_id["17900000000000007"]["kind"], "notice")
+        self.assertEqual(by_id["17900000000000006"]["kind"], "news")
+        self.assertIsNone(by_id["17900000000000009"]["caption"])
+
+    def test_team_keeps_only_consented_people_with_photos_from_posts(self):
+        team = self.build()["team"]
+        self.assertEqual([t["id"] for t in team], ["coach-a", "coach-b", "coach-c"])
+        self.assertEqual(team[0]["photoUrl"], f"images/{STUB_NAME('team-coach-a')}")
+        self.assertIsNone(team[2]["photoUrl"])
+        self.assertNotIn("consent", team[0])
+        self.assertNotIn("photoPost", team[0])
+
+    def test_shortcode_from_copied_links(self):
+        self.assertEqual(transform.shortcode("https://www.instagram.com/p/AbC_1-x/?igsh=xyz"), "AbC_1-x")
+        self.assertEqual(transform.shortcode("https://www.instagram.com/reel/AbC/"), "AbC")
+        self.assertEqual(transform.shortcode("https://instagram.com/crossbee/p/AbC"), "AbC")
+        self.assertIsNone(transform.shortcode("https://example.com/p/AbC"))
+        self.assertIsNone(transform.shortcode(None))
+
+    def test_club_from_instagram_profile(self):
+        club = self.build()["club"]
+        self.assertEqual(club["instagram"], "crossbee_fixture")
+        self.assertEqual(club["avatarUrl"], f"images/{STUB_NAME('avatar')}")
+
+    def test_failed_download_skips_the_media_and_empty_posts(self):
+        with contextlib.redirect_stderr(io.StringIO()):
+            snapshot = self.build(download=StubDownload(failing=("fixture_0021", "fixture_0001")))
+        by_id = {p["id"]: p for p in snapshot["posts"]}
+        self.assertNotIn("17900000000000001", by_id)
+        self.assertEqual(len(by_id["17900000000000002"]["media"]), 2)
+        self.assertEqual(schema.validate(snapshot, SCHEMA), [])
+
+    def test_notice_whose_media_fails_still_reaches_the_banner(self):
+        with contextlib.redirect_stderr(io.StringIO()) as stderr:
+            snapshot = self.build(download=StubDownload(failing=("fixture_002",)))
+        self.assertNotIn("17900000000000002", {p["id"] for p in snapshot["posts"]})
+        notice = next(n for n in snapshot["notices"] if n["id"] == "ig-17900000000000002")
+        self.assertIsNone(notice["postId"])
+        self.assertIn("banner published without the post", stderr.getvalue())
+        self.assertEqual(schema.validate(snapshot, SCHEMA), [])
+        self.assertEqual(transform.semantic_errors(snapshot), [])
+
+    def test_old_schedule_and_running_notice_survive_many_newer_posts(self):
+        pages = [load("media.json"), load("media-page-2.json")]
+        wods = [{"id": f"1800000000000{n:04d}", "caption": f"WOD {n} #crossbee_wod", "media_type": "IMAGE",
+                 "media_url": f"https://scontent.cdninstagram.com/wod_{n}.jpg",
+                 "permalink": f"https://www.instagram.com/p/WOD{n}/", "timestamp": f"2026-12-21T0{n % 10}:{n:02d}:00+0000"}
+                for n in range(40)]
+        summer = {"id": "17900000000000099", "caption": "[01.06–31.12] Літній графік до кінця року #crossbee_notice",
+                  "media_type": "IMAGE", "media_url": "https://scontent.cdninstagram.com/summer.jpg",
+                  "permalink": "https://www.instagram.com/p/SUMMER/", "timestamp": "2026-05-25T08:00:00+0000"}
+        snapshot = self.build(pages=[{"data": wods + [summer]}] + pages)
+        kinds = [p["kind"] for p in snapshot["posts"]]
+        self.assertIn("schedule", kinds)
+        self.assertIn("event", kinds)
+        self.assertIn("ig-17900000000000099", [n["id"] for n in snapshot["notices"]])
+        # 30 newest (all WODs) + newest schedule, event, news + the two running notices (holiday, summer).
+        self.assertEqual(len(snapshot["posts"]), transform.MAX_POSTS + 5)
+        self.assertNotIn("17900000000000007", {p["id"] for p in snapshot["posts"]}, "an ended old notice is not kept")
+        published = [p["publishedAt"] for p in snapshot["posts"]]
+        self.assertEqual(published, sorted(published, reverse=True))
+
+    def test_photo_post_outside_the_fetched_posts_warns(self):
+        data = curated()
+        data["team"][0]["photoPost"] = "https://www.instagram.com/p/VERY_OLD/"
+        with contextlib.redirect_stderr(io.StringIO()) as stderr:
+            team = transform.build_team(data["team"], load("media.json")["data"], lambda url, stem: ("images/x.jpg", 1, 1))
+        self.assertIsNone(team[0]["photoUrl"])
+        self.assertIn("team coach-a: photoPost is not among the fetched posts", stderr.getvalue())
+
+    def test_website_without_scheme_is_left_empty(self):
+        me = load("profile.json")
+        me["website"] = "crossbee.example"
+        with contextlib.redirect_stderr(io.StringIO()) as stderr:
+            snapshot = self.build(me=me)
+        self.assertIsNone(snapshot["club"]["website"])
+        self.assertIn("has no http(s):// scheme", stderr.getvalue())
+        self.assertEqual(schema.validate(snapshot, SCHEMA), [])
+
+    def test_curated_website_wins_over_the_instagram_one(self):
+        data = curated()
+        data["club"]["website"] = "https://crossbee.example/"
+        me = load("profile.json")
+        me["website"] = "https://maps.app.goo.gl/fake"
+        self.assertEqual(self.build(me=me, data=data)["club"]["website"], "https://crossbee.example/")
+
+    def test_mentions_link_posts_to_consented_coaches_only(self):
+        by_id = {p["id"]: p for p in self.build()["posts"]}
+        self.assertEqual(by_id["17900000000000001"]["teamIds"], ["coach-a"])
+        self.assertEqual(by_id["17900000000000003"]["teamIds"], ["coach-a"], "case-insensitive; guests are ignored")
+        self.assertEqual(by_id["17900000000000005"]["teamIds"], ["coach-c"], "coach-d has no consent")
+        self.assertEqual(by_id["17900000000000004"]["teamIds"], [])
+
+    def test_mention_parsing(self):
+        self.assertEqual(transform.mentions("@Coach_A. hi @coach_a, write to a@b.com or @x.y"), ["coach_a", "x.y"])
+        self.assertEqual(transform.mentions(None), [])
+
+    def test_reels_keep_only_a_thumbnail_and_reels_off_the_feed_are_kept(self):
+        by_id = {p["id"]: p for p in self.build()["posts"]}
+        reel = by_id["17900000000000009"]
+        self.assertEqual(reel["permalink"], "https://www.instagram.com/reel/FIXTURE0009/")
+        self.assertEqual([(m["type"], m["url"]) for m in reel["media"]], [("video", None)])
+        self.assertTrue(reel["media"][0]["thumbnailUrl"].startswith("images/17900000000000009-0-"))
+
+    def test_video_without_a_thumbnail_is_skipped_with_a_warning(self):
+        page = {"data": [{"id": "17900000000000077", "caption": "Reel", "media_type": "VIDEO", "media_product_type": "REELS",
+                          "media_url": "https://scontent.cdninstagram.com/x.mp4", "permalink": "https://www.instagram.com/reel/NOTHUMB/",
+                          "timestamp": "2026-12-21T06:00:00+0000"}]}
+        with contextlib.redirect_stderr(io.StringIO()) as stderr:
+            snapshot = self.build(pages=[page])
+        self.assertEqual(snapshot["posts"], [])
+        self.assertIn("reel/NOTHUMB/ has no media that could be copied", stderr.getvalue())
+
+    def test_stories_are_live_only_newest_first_and_videos_keep_a_still(self):
+        stories = self.build()["stories"]
+        self.assertEqual([s["id"] for s in stories], ["17950000000000001", "17950000000000002", "17950000000000003"])
+        video, no_still, image = stories
+        self.assertEqual(video["type"], "video")
+        self.assertEqual(video["thumbnailUrl"], f"images/{STUB_NAME('story-17950000000000001')}")
+        self.assertEqual(video["expiresAt"], "2026-12-22T08:15:00Z")
+        self.assertIsNone(no_still["thumbnailUrl"])
+        self.assertIsNone(no_still["width"])
+        self.assertEqual(image["type"], "image")
+        self.assertTrue(all(".mp4" not in url for url in self.download.requested))
+        self.assertNotIn("fixture_story_04", " ".join(self.download.requested), "an expired story is not copied")
+
+    def test_no_stories_response_is_an_empty_list(self):
+        snapshot = self.build(stories=None)
+        self.assertEqual(snapshot["stories"], [])
+        self.assertEqual(schema.validate(snapshot, SCHEMA), [])
+
+    def test_bio_that_matches_curated_json_is_quiet(self):
+        self.assertEqual(transform.bio_mismatches(load("profile.json")["biography"], curated()), [])
+        self.assertEqual(transform.bio_mismatches(None, curated()), [])
+        self.assertEqual(transform.bio_mismatches("CrossFit у Луцьку", curated()), [])
+
+    def test_bio_that_differs_warns_but_never_changes_the_snapshot(self):
+        me = load("profile.json")
+        me["biography"] = "Пн-Пт 08:00-22:00, Сб 09.00 – 18.00, Нд вихідний\nРецепція: 067 000 00 01"
+        with contextlib.redirect_stderr(io.StringIO()) as stderr:
+            snapshot = self.build(me=me)
+        warnings = stderr.getvalue()
+        self.assertIn("the phone in the Instagram bio differs from contacts.receptionPhone", warnings)
+        self.assertIn("the Instagram bio says MONDAY 08:00–22:00, curated.json hours.weekly says 07:00–22:00", warnings)
+        self.assertIn("the Instagram bio says SUNDAY closed, curated.json hours.weekly says 10:00–16:00", warnings)
+        self.assertNotIn("SATURDAY", warnings)
+        self.assertNotIn("067", warnings, "the bio phone itself is not logged")
+        self.assertEqual(snapshot["contacts"]["receptionPhone"], "+380000000000")
+        self.assertEqual(snapshot["hours"]["weekly"], curated()["hours"]["weekly"])
+
+    def test_bio_day_range_across_the_week_end(self):
+        self.assertEqual(sorted(transform._bio_hours("Сб–Пн 10:00–14:00")), [0, 5, 6])
+
+    def test_warnings_use_the_actions_format_on_github(self):
+        with mock.patch.dict("os.environ", {"GITHUB_ACTIONS": "true"}), contextlib.redirect_stdout(io.StringIO()) as out:
+            transform.warn("x")
+        self.assertEqual(out.getvalue(), "::warning::x\n")
+
+    def test_curated_only_snapshot_without_instagram(self):
+        snapshot = self.build(me=None, pages=[])
+        self.assertEqual(snapshot["source"], "curated")
+        self.assertEqual(snapshot["posts"], [])
+        self.assertEqual([n["id"] for n in snapshot["notices"]], ["new-coach", "water-maintenance"])
+        self.assertEqual(snapshot["club"]["instagram"], "crossbee_placeholder")
+        self.assertIsNone(snapshot["club"]["avatarUrl"])
+        self.assertIsNone(snapshot["team"][0]["photoUrl"])
+        self.assertEqual(schema.validate(snapshot, SCHEMA), [])
+
+    def test_past_hours_exceptions_are_dropped(self):
+        data = curated()
+        data["hours"]["exceptions"].append({"date": "2026-12-01", "closed": False, "open": "10:00", "close": "14:00", "note": None})
+        snapshot = transform.build_snapshot(data, None, [], lambda url, stem: None, NOW)
+        self.assertEqual([e["date"] for e in snapshot["hours"]["exceptions"]], ["2027-01-01"])
+
+
+class SemanticErrorsTest(unittest.TestCase):
+    def test_reports_duplicates_dangling_post_and_reversed_dates(self):
+        snapshot = {
+            "posts": [],
+            "notices": [
+                {"id": "a", "postId": "123", "startsOn": "2027-01-02", "endsOn": "2027-01-01"},
+                {"id": "a", "postId": None, "startsOn": "2027-01-01", "endsOn": "2027-01-01"},
+            ],
+            "hours": {
+                "weekly": [{"day": "MONDAY", "open": "22:00", "close": "07:00"}],
+                "exceptions": [{"date": "2027-01-05", "closed": False, "open": "14:00", "close": "10:00", "note": None},
+                               {"date": "2027-01-06", "closed": True, "note": None}],
+            },
+        }
+        snapshot["team"] = [{"id": "coach-a"}]
+        snapshot["posts"] = [{"id": "p1", "teamIds": ["coach-a", "coach-z"]}]
+        snapshot["stories"] = [{"id": "s1", "publishedAt": "2026-12-21T10:00:00Z", "expiresAt": "2026-12-21T10:00:00Z"}]
+        errors = transform.semantic_errors(snapshot)
+        self.assertEqual(len(errors), 7, errors)
+        self.assertIn("$.posts[p1]: teamIds ['coach-z'] are not in team", errors)
+        self.assertIn("$.hours.exceptions: 2027-01-05 opens at or after it closes", errors)
+
+
+class ImageSizeTest(unittest.TestCase):
+    def test_png_and_jpeg(self):
+        self.assertEqual(images.image_size(images.placeholder_png("x")), images.image_size(images.placeholder_png("x")))
+        width, height = images.image_size(images.placeholder_png("seed"))
+        self.assertEqual(width, 1080)
+        self.assertIn(height, (1350, 1080, 566))
+        from tests.support import fake_jpeg
+        self.assertEqual(images.image_size(fake_jpeg(640, 800)), (640, 800))
+        self.assertEqual(images.image_size(b"not an image"), (None, None))
+
+
+if __name__ == "__main__":
+    unittest.main()

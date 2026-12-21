@@ -1,0 +1,491 @@
+"""curated.json + Instagram Graph API responses → snapshot v1 (crossbee-pass docs/content/snapshot-v1.schema.json)."""
+from __future__ import annotations
+
+import datetime
+import re
+from typing import Callable, Optional, Tuple
+
+from pipeline.images import Hosted
+from pipeline.report import warn
+
+KYIV = "Europe/Kyiv"
+MAX_POSTS = 30
+NOTICE_MAX_CHARS = 200
+NOTICE_SEVERITY_FROM_INSTAGRAM = "warning"
+KIND_PRIORITY = ("wod", "schedule", "event")
+
+TAG = re.compile(r"#crossbee_(notice|wod|schedule|event)(?![\w])", re.IGNORECASE)
+# The one fixed form: [31.12–02.01] or [31.12] (en dash; a hyphen or em dash is accepted too).
+MARKER = re.compile(r"\[\s*(\d{1,2})\.(\d{1,2})\s*(?:[-–—]\s*(\d{1,2})\.(\d{1,2})\s*)?\]")
+# Instagram handles: letters, digits, "_" and "."; not after a word character (an e-mail address is not a mention).
+MENTION = re.compile(r"(?<![\w.@])@([A-Za-z0-9_.]{1,30})")
+STORY_LIFETIME = datetime.timedelta(hours=24)
+# Bio cross-check only (never the source): "Пн–Пт 08:00–22:00", "Сб 11:00-18:00", "Нд вихідний", "Sat 10.00–16.00".
+DAYS = ("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY")
+DAY_WORDS = {w: i for i, words in enumerate((("пн", "mon"), ("вт", "tue"), ("ср", "wed"), ("чт", "thu"), ("пт", "fri"),
+                                             ("сб", "sat"), ("нд", "sun"))) for w in words}
+_DAY = r"(пн|вт|ср|чт|пт|сб|нд|mon|tue|wed|thu|fri|sat|sun)"
+BIO_HOURS = re.compile(
+    r"(?<!\w)" + _DAY + r"\.?(?:\s*[-–—]\s*" + _DAY + r"\.?)?\s*:?\s*"
+    r"(?:(\d{1,2})[:.](\d{2})\s*[-–—]\s*(\d{1,2})[:.](\d{2})|(вихідн\w*|closed))",
+    re.IGNORECASE,
+)
+BIO_PHONE = re.compile(r"\+?\d[\d\s()-]{7,}\d")
+
+Host = Callable[[str, str], Optional[Hosted]]
+Marker = Tuple[datetime.date, datetime.date, Tuple[int, int]]
+PLACEHOLDER_PHONE = "+380000000000"
+PLACEHOLDER_WORDS = ("заглушка", "placeholder")
+
+
+class CuratedError(ValueError):
+    """curated.json breaks a rule the schema cannot express; the message names the entry."""
+
+
+def kyiv_date(moment: datetime.datetime) -> datetime.date:
+    from zoneinfo import ZoneInfo
+
+    return moment.astimezone(ZoneInfo(KYIV)).date()
+
+
+def parse_instagram_time(value: str) -> datetime.datetime:
+    # Graph API timestamps look like 2026-12-21T05:30:00+0000 (no colon in the offset).
+    return datetime.datetime.strptime(value, "%Y-%m-%dT%H:%M:%S%z")
+
+
+def iso_utc(moment: datetime.datetime) -> str:
+    return moment.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _nearest(day: int, month: int, anchor: datetime.date) -> datetime.date | None:
+    candidates = []
+    for year in (anchor.year - 1, anchor.year, anchor.year + 1):
+        try:
+            candidates.append(datetime.date(year, month, day))
+        except ValueError:
+            pass
+    return min(candidates, key=lambda d: abs((d - anchor).days)) if candidates else None
+
+
+def _marker_dates(match: re.Match, published: datetime.date) -> tuple[datetime.date, datetime.date] | None:
+    start = _nearest(int(match.group(1)), int(match.group(2)), published)
+    if start is None:
+        return None
+    if match.group(3) is None:
+        return start, start
+    end_day, end_month = int(match.group(3)), int(match.group(4))
+    for year in (start.year, start.year + 1):
+        try:
+            end = datetime.date(year, end_month, end_day)
+        except ValueError:
+            continue  # 29.02 only exists in leap years: try the next year
+        if end >= start:
+            return start, end
+    return None
+
+
+def notice_marker(caption: str, published: datetime.date) -> Marker | None:
+    """The first bracket that holds valid dates (a time range like [10.00–15.00] before it is skipped).
+    Captions carry no year: the start is the matching date nearest to the publish date, the end the first
+    matching date on or after the start (so [31.12–02.01] crosses the new year)."""
+    for match in MARKER.finditer(caption):
+        dates = _marker_dates(match, published)
+        if dates:
+            return dates[0], dates[1], match.span()
+    return None
+
+
+def parse_notice_dates(caption: str, published: datetime.date) -> tuple[datetime.date, datetime.date] | None:
+    marker = notice_marker(caption, published)
+    return (marker[0], marker[1]) if marker else None
+
+
+def clean_caption(caption: str | None, marker_span: tuple[int, int] | None = None) -> str | None:
+    if not caption:
+        return None
+    text = caption[: marker_span[0]] + caption[marker_span[1]:] if marker_span else caption
+    text = TAG.sub("", text)
+    lines = [re.sub(r"[ \t]{2,}", " ", line).strip() for line in text.splitlines()]
+    text = re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+    return text or None
+
+
+def notice_text(cleaned: str | None) -> str | None:
+    """The banner shows the first paragraph only."""
+    if not cleaned:
+        return None
+    first = re.split(r"\n\s*\n", cleaned, maxsplit=1)[0].replace("\n", " ").strip()
+    if len(first) > NOTICE_MAX_CHARS:
+        first = first[: NOTICE_MAX_CHARS - 1].rstrip() + "…"
+    return first or None
+
+
+def classify(caption: str | None, published: datetime.date):
+    """Returns (kind, marker or None). A #crossbee_notice post without a valid date marker is not a notice."""
+    tags = {m.group(1).lower() for m in TAG.finditer(caption or "")}
+    if "notice" in tags:
+        marker = notice_marker(caption or "", published)
+        if marker and notice_text(clean_caption(caption, marker[2])):
+            return "notice", marker
+    for kind in KIND_PRIORITY:
+        if kind in tags:
+            return kind, None
+    return "news", None
+
+
+def _sources(item: dict) -> list[tuple[str, str | None]]:
+    """(type, url of the file to copy): images copy media_url, videos only their thumbnail."""
+    if item.get("media_type") == "CAROUSEL_ALBUM":
+        children = item.get("children", {}).get("data", [])
+        return [source for child in children for source in _sources(child)]
+    if item.get("media_type") == "VIDEO":
+        return [("video", item.get("thumbnail_url"))]
+    return [("image", item.get("media_url"))]
+
+
+def _media(item: dict, host: Host) -> list[dict]:
+    media = []
+    for index, (kind, source) in enumerate(_sources(item)):
+        hosted = host(source, f"{item['id']}-{index}") if source else None
+        if hosted is None:
+            continue
+        url, width, height = hosted
+        media.append({
+            "type": kind,
+            "url": url if kind == "image" else None,
+            "thumbnailUrl": url if kind == "video" else None,
+            "width": width,
+            "height": height,
+        })
+    return media
+
+
+def _selected(classified: list[tuple[dict, str, Marker | None]], today: datetime.date):
+    """The MAX_POSTS newest, plus the newest post of each kind (today's WOD, the current schedule) and every notice
+    that still applies, however old: a schedule or summer-hours notice must not fall out behind daily WODs."""
+    keep = {id(entry[0]) for entry in classified[:MAX_POSTS]}
+    newest_kinds = set()
+    for entry in classified:
+        item, kind, marker = entry
+        if kind not in newest_kinds:
+            newest_kinds.add(kind)
+            keep.add(id(item))
+        if kind == "notice" and marker[1] >= today:
+            keep.add(id(item))
+    return [entry for entry in classified if id(entry[0]) in keep]
+
+
+def mentions(caption: str | None) -> list[str]:
+    """Lower-cased @handles in caption order, without duplicates."""
+    found = []
+    for match in MENTION.finditer(caption or ""):
+        handle = match.group(1).rstrip(".").lower()
+        if handle and handle not in found:
+            found.append(handle)
+    return found
+
+
+def build_posts(items: list[dict], host: Host, today: datetime.date, coaches: dict[str, str] | None = None):
+    """Returns (posts, notices from Instagram), newest first. Notices that already ended are dropped; their posts
+    stay. A notice whose media could not be copied is still published, with postId null.
+    coaches maps a lower-cased Instagram handle to a published team id: a caption @mention links the post to them."""
+    coaches = coaches or {}
+    posts, notices = [], []
+    newest_first = sorted(items, key=lambda i: parse_instagram_time(i["timestamp"]), reverse=True)
+    classified = [
+        (item, *classify(item.get("caption"), kyiv_date(parse_instagram_time(item["timestamp"]))))
+        for item in newest_first
+    ]
+    for item, kind, marker in _selected(classified, today):
+        media = _media(item, host)
+        if media:
+            posts.append({
+                "id": item["id"],
+                "kind": kind,
+                "caption": clean_caption(item.get("caption"), marker[2] if marker else None),
+                "permalink": item["permalink"],
+                "publishedAt": iso_utc(parse_instagram_time(item["timestamp"])),
+                "media": media,
+                "teamIds": [coaches[h] for h in mentions(item.get("caption")) if h in coaches],
+            })
+        elif kind == "notice":
+            warn(f"notice post {item['permalink']} has no media that could be copied: banner published without the post")
+        else:
+            warn(f"post {item['permalink']} has no media that could be copied (a video without a thumbnail?): skipped")
+        if kind == "notice" and marker[1] >= today:
+            notices.append({
+                "id": f"ig-{item['id']}",
+                "text": {"uk": notice_text(clean_caption(item.get("caption"), marker[2]))},
+                "startsOn": marker[0].isoformat(),
+                "endsOn": marker[1].isoformat(),
+                "severity": NOTICE_SEVERITY_FROM_INSTAGRAM,
+                "postId": item["id"] if media else None,
+            })
+    return posts, notices
+
+
+def build_stories(items: list[dict], host: Host, now: datetime.datetime) -> list[dict]:
+    """Live stories, newest first. Images copy media_url, videos only their thumbnail (null when Instagram gives none:
+    the app shows the club avatar). Stories past 24 hours are dropped even if a stale response still lists them."""
+    stories = []
+    for item in sorted(items, key=lambda i: parse_instagram_time(i["timestamp"]), reverse=True):
+        published = parse_instagram_time(item["timestamp"])
+        if published + STORY_LIFETIME <= now:
+            continue
+        kind = "video" if item.get("media_type") == "VIDEO" else "image"
+        source = item.get("thumbnail_url") if kind == "video" else item.get("media_url")
+        hosted = host(source, f"story-{item['id']}") if source else None
+        url, width, height = hosted if hosted else (None, None, None)
+        stories.append({
+            "id": item["id"],
+            "type": kind,
+            "thumbnailUrl": url,
+            "width": width,
+            "height": height,
+            "permalink": item["permalink"],
+            "publishedAt": iso_utc(published),
+            "expiresAt": iso_utc(published + STORY_LIFETIME),
+        })
+    return stories
+
+
+def _phone_digits(text: str) -> str:
+    digits = re.sub(r"\D", "", text)
+    if len(digits) == 10 and digits.startswith("0"):
+        digits = "38" + digits  # a local Ukrainian number: 0XX XXX XX XX
+    return "+" + digits
+
+
+def _bio_hours(bio: str) -> dict[int, tuple[str, str] | None]:
+    """Day index → (open, close), or None for a day off, as far as the bio spells it out."""
+    days = {}
+    for match in BIO_HOURS.finditer(bio):
+        first = DAY_WORDS[match.group(1).lower()]
+        last = DAY_WORDS[match.group(2).lower()] if match.group(2) else first
+        span = range(first, last + 1) if last >= first else list(range(first, 7)) + list(range(0, last + 1))
+        hours = None if match.group(7) else (f"{int(match.group(3)):02d}:{match.group(4)}", f"{int(match.group(5)):02d}:{match.group(6)}")
+        for day in span:
+            days[day] = hours
+    return days
+
+
+def bio_mismatches(bio: str | None, curated: dict) -> list[str]:
+    """Where the Instagram bio disagrees with curated.json. A cross-check for the owner only: curated.json stays the
+    source (bios are free text and change without notice)."""
+    if not bio:
+        return []
+    found = []
+    phones = {_phone_digits(m.group(0)) for m in BIO_PHONE.finditer(bio)}
+    phones = {p for p in phones if 11 <= len(p) - 1 <= 15}
+    if phones and curated["contacts"]["receptionPhone"] not in phones:
+        found.append("the phone in the Instagram bio differs from contacts.receptionPhone")
+    weekly = {}
+    for entry in curated["hours"]["weekly"]:
+        weekly.setdefault(DAYS.index(entry["day"]), []).append((entry["open"], entry["close"]))
+    for day, hours in sorted(_bio_hours(bio).items()):
+        ranges = weekly.get(day)
+        curated_hours = (min(r[0] for r in ranges), max(r[1] for r in ranges)) if ranges else None
+        if hours != curated_hours:
+            said = "closed" if hours is None else "–".join(hours)
+            kept = "closed" if curated_hours is None else "–".join(curated_hours)
+            found.append(f"the Instagram bio says {DAYS[day]} {said}, curated.json hours.weekly says {kept}")
+    return found
+
+
+def _localized(value):
+    return dict(value) if value else None
+
+
+def shortcode(permalink: str | None) -> str | None:
+    """https://www.instagram.com/p/ABC/?igsh=… and …/reel/ABC/ both → ABC (the app's "Copy link" adds a query)."""
+    match = re.search(r"instagram\.com/(?:[^/?#]+/)?(?:p|reel|tv)/([^/?#]+)", permalink or "")
+    return match.group(1) if match else None
+
+
+def build_team(curated_team: list[dict], items: list[dict], host: Host) -> list[dict]:
+    by_shortcode = {shortcode(item.get("permalink")): item for item in items}
+    team = []
+    for person in curated_team:
+        if person.get("consent") is not True:
+            continue
+        photo = None
+        post = by_shortcode.get(shortcode(person.get("photoPost")) or "")
+        if person.get("photoPost") and post is None and items:
+            # The Instagram API cannot look a post up by its link, so only fetched posts (the newest ~100) work.
+            warn(f"team {person['id']}: photoPost is not among the fetched posts (too old or not the club's); no photo")
+        sources = _sources(post) if post else []
+        if sources and sources[0][1]:
+            hosted = host(sources[0][1], f"team-{person['id']}")
+            photo = hosted[0] if hosted else None
+        team.append({
+            "id": person["id"],
+            "name": person["name"],
+            "role": dict(person["role"]),
+            "photoUrl": photo,
+            "instagram": person.get("instagram"),
+        })
+    return team
+
+
+def _website(me: dict | None, curated_value: str | None) -> str | None:
+    """curated.json wins: an Instagram "website" is often a maps or link-in-bio share link (2026-12-21 probe)."""
+    if curated_value:
+        return curated_value
+    value = (me or {}).get("website")
+    if value and not re.match(r"^https?://", value):
+        warn(f"Instagram profile website {value!r} has no http(s):// scheme: leaving club.website empty")
+        value = None
+    return value or None
+
+
+def check_curated(curated: dict) -> None:
+    """Rules the snapshot schema cannot check because Instagram notices legitimately carry uk only."""
+    for notice in curated.get("notices", []):
+        missing = [lang for lang in ("uk", "en") if not notice.get("text", {}).get(lang)]
+        if missing:
+            raise CuratedError(f"curated.json notices[{notice.get('id')}]: text needs {' and '.join(missing)}")
+
+
+def placeholder_markers(curated: dict) -> list[str]:
+    """Where curated.json still holds fake values; a published (non-fixture) snapshot must have none."""
+    found = []
+    if curated.get("contacts", {}).get("receptionPhone") == PLACEHOLDER_PHONE:
+        found.append(f"contacts.receptionPhone is {PLACEHOLDER_PHONE}")
+    location = curated.get("contacts", {}).get("location", {})
+    if location.get("lat") == 0 and location.get("lng") == 0:
+        found.append("contacts.location is 0,0")
+
+    def walk(value, path):
+        if isinstance(value, dict):
+            for key, child in value.items():
+                if not key.startswith("$"):
+                    walk(child, f"{path}.{key}")
+        elif isinstance(value, list):
+            for index, child in enumerate(value):
+                walk(child, f"{path}[{index}]")
+        elif isinstance(value, str) and any(word in value.lower() for word in PLACEHOLDER_WORDS):
+            found.append(f"{path[1:]} says placeholder")
+
+    walk(curated, "")
+    return found
+
+
+def build_snapshot(
+    curated: dict,
+    me: dict | None,
+    media_pages: list[dict],
+    host: Host,
+    now: datetime.datetime,
+    source: str | None = None,
+    stories_page: dict | None = None,
+) -> dict:
+    """me None and no pages = curated-only snapshot (no Instagram token yet)."""
+    check_curated(curated)
+    today = kyiv_date(now)
+    items = [item for page in media_pages for item in page.get("data", [])]
+    team = build_team(curated.get("team", []), items, host)
+    coaches = {person["instagram"].lower(): person["id"] for person in team if person.get("instagram")}
+    posts, instagram_notices = build_posts(items, host, today, coaches)
+    for mismatch in bio_mismatches((me or {}).get("biography"), curated):
+        warn(f"{mismatch} (curated.json is published; fix whichever is wrong)")
+
+    curated_notices = [
+        {
+            "id": notice["id"],
+            "text": dict(notice["text"]),
+            "startsOn": notice["startsOn"],
+            "endsOn": notice["endsOn"],
+            "severity": notice.get("severity", "info"),
+            "postId": None,
+        }
+        for notice in curated.get("notices", [])
+        if datetime.date.fromisoformat(notice["endsOn"]) >= today
+    ]
+    notices = sorted(curated_notices + instagram_notices, key=lambda n: (n["startsOn"], n["id"]))
+
+    hours = curated["hours"]
+    exceptions = []
+    for exception in hours.get("exceptions", []):
+        if datetime.date.fromisoformat(exception["date"]) < today:
+            continue
+        entry = {"date": exception["date"], "closed": exception["closed"]}
+        if not exception["closed"]:
+            entry.update(open=exception["open"], close=exception["close"])
+        entry["note"] = _localized(exception.get("note"))
+        exceptions.append(entry)
+
+    club = curated["club"]
+    avatar = None
+    if me and me.get("profile_picture_url"):
+        hosted = host(me["profile_picture_url"], "avatar")
+        avatar = hosted[0] if hosted else None
+
+    return {
+        "schemaVersion": 1,
+        "generatedAt": iso_utc(now),
+        "source": source or ("instagram" if me is not None else "curated"),
+        "club": {
+            "name": club["name"],
+            "instagram": (me or {}).get("username") or club["instagram"],
+            "bio": (me or {}).get("biography") or None,
+            "avatarUrl": avatar,
+            "website": _website(me, club.get("website")),
+        },
+        "contacts": {
+            "receptionPhone": curated["contacts"]["receptionPhone"],
+            "telegram": curated["contacts"]["telegram"],
+            "address": dict(curated["contacts"]["address"]),
+            "location": dict(curated["contacts"]["location"]),
+        },
+        "hours": {
+            "timeZone": hours["timeZone"],
+            "weekly": [dict(day) for day in hours["weekly"]],
+            "exceptions": exceptions,
+        },
+        "notices": notices,
+        "posts": posts,
+        "stories": build_stories((stories_page or {}).get("data", []), host, now),
+        "team": team,
+        "prices": [
+            {"id": p["id"], "title": dict(p["title"]), "priceUah": p["priceUah"], "note": _localized(p.get("note"))}
+            for p in curated.get("prices", [])
+        ],
+        "rules": [
+            {"id": r["id"], "question": dict(r["question"]), "answer": dict(r["answer"])}
+            for r in curated.get("rules", [])
+        ],
+    }
+
+
+def semantic_errors(snapshot: dict) -> list[str]:
+    """What JSON Schema cannot say: unique ids, notice → post and post → team links, date order."""
+    errors = []
+    for section in ("notices", "posts", "stories", "team", "prices", "rules"):
+        ids = [entry["id"] for entry in snapshot.get(section, [])]
+        duplicates = sorted({i for i in ids if ids.count(i) > 1})
+        if duplicates:
+            errors.append(f"$.{section}: duplicate ids {duplicates}")
+    post_ids = {post["id"] for post in snapshot.get("posts", [])}
+    for notice in snapshot.get("notices", []):
+        if notice["postId"] is not None and notice["postId"] not in post_ids:
+            errors.append(f"$.notices[{notice['id']}]: postId {notice['postId']} is not in posts")
+        if notice["startsOn"] > notice["endsOn"]:
+            errors.append(f"$.notices[{notice['id']}]: startsOn is after endsOn")
+    team_ids = {person["id"] for person in snapshot.get("team", [])}
+    for post in snapshot.get("posts", []):
+        unknown = [i for i in post.get("teamIds", []) if i not in team_ids]
+        if unknown:
+            errors.append(f"$.posts[{post['id']}]: teamIds {unknown} are not in team")
+    for story in snapshot.get("stories", []):
+        if story["expiresAt"] <= story["publishedAt"]:
+            errors.append(f"$.stories[{story['id']}]: expiresAt is not after publishedAt")
+    dates = [e["date"] for e in snapshot.get("hours", {}).get("exceptions", [])]
+    if len(dates) != len(set(dates)):
+        errors.append("$.hours.exceptions: a date appears twice")
+    for day in snapshot.get("hours", {}).get("weekly", []):
+        if day["open"] >= day["close"]:
+            errors.append(f"$.hours.weekly: {day['day']} opens at or after it closes")
+    for exception in snapshot.get("hours", {}).get("exceptions", []):
+        if not exception.get("closed") and exception.get("open", "") >= exception.get("close", ""):
+            errors.append(f"$.hours.exceptions: {exception['date']} opens at or after it closes")
+    return errors

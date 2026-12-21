@@ -1,0 +1,56 @@
+{
+  "data": [
+    {
+      "id": "17900000000000006",
+      "caption": "Нові шафки в роздягальні (фікстура) #crossbee_notice",
+      "media_type": "IMAGE",
+      "media_product_type": "FEED",
+      "media_url": "https://scontent.cdninstagram.com/v/t51.29350-15/fixture_0006.jpg?_nc_cat=1&oh=00_FAKE&oe=67000006",
+      "permalink": "https://www.instagram.com/p/FIXTURE0006/",
+      "timestamp": "2026-12-15T10:00:00+0000",
+      "like_count": 20,
+      "comments_count": 1
+    },
+    {
+      "id": "17900000000000007",
+      "caption": "[01.12-03.12] Ремонт душових, вибачте за незручності (фікстура) #crossbee_notice",
+      "media_type": "IMAGE",
+      "media_product_type": "FEED",
+      "media_url": "https://scontent.cdninstagram.com/v/t51.29350-15/fixture_0007.jpg?_nc_cat=1&oh=00_FAKE&oe=67000007",
+      "permalink": "https://www.instagram.com/p/FIXTURE0007/",
+      "timestamp": "2026-11-30T18:20:00+0000",
+      "like_count": 11,
+      "comments_count": 0
+    },
+    {
+      "id": "17900000000000008",
+      "caption": "Знайомтесь: Coach B (фікстура)",
+      "media_type": "IMAGE",
+      "media_product_type": "FEED",
+      "media_url": "https://scontent.cdninstagram.com/v/t51.29350-15/fixture_0008.jpg?_nc_cat=1&oh=00_FAKE&oe=67000008",
+      "permalink": "https://www.instagram.com/p/FIXTURE0008/",
+      "timestamp": "2026-11-25T08:00:00+0000",
+      "like_count": 120,
+      "comments_count": 18
+    },
+    {
+      "id": "17900000000000009",
+      "media_type": "VIDEO",
+      "media_product_type": "REELS",
+      "media_url": "https://scontent.cdninstagram.com/o1/v/t16/f2/m86/fixture_0009.mp4?_nc_cat=1&oh=00_FAKE&oe=67000009",
+      "thumbnail_url": "https://scontent.cdninstagram.com/v/t51.29350-15/fixture_0009.jpg?_nc_cat=1&oh=00_FAKE&oe=67000009",
+      "permalink": "https://www.instagram.com/reel/FIXTURE0009/",
+      "timestamp": "2026-11-20T08:00:00+0000",
+      "is_shared_to_feed": false,
+      "like_count": 7,
+      "comments_count": 0
+    }
+  ],
+  "paging": {
+    "cursors": {
+      "before": "QVFIUmZAKRV9maXh0dXJlX3BhZ2UyX2JlZm9yZQZDZD",
+      "after": "QVFIUmZAKRV9maXh0dXJlX3BhZ2UyX2FmdGVyZAZDZD"
+    },
+    "previous": "https://graph.facebook.com/v24.0/17841400000000000/media?access_token=FAKE_TOKEN_NEVER_REAL&limit=25&before=QVFIUmZAKRV9maXh0dXJlX3BhZ2UyX2JlZm9yZQZDZD"
+  }
+}

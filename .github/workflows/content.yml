@@ -1,0 +1,79 @@
+# Builds v1/snapshot.json from curated.json (+ Instagram when IG_ACCESS_TOKEN exists; IG_USER_ID names the account)
+# and deploys it to GitHub Pages.
+# Inactive until the owner enables Pages and sets the repository variable CONTENT_ENABLED=true (README, step 5).
+name: content
+
+on:
+  schedule:
+    - cron: "23 * * * *"
+  push:
+    branches: [main]
+    paths: [curated.json, "pipeline/**", "schema/**", ".github/workflows/content.yml"]
+  workflow_dispatch:
+    inputs:
+      instagram:
+        description: "Read Instagram (untick to publish curated.json only while the token is broken: posts disappear from the app until the next normal run)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: vars.CONTENT_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Tests read fixtures only (fixtures/curated.json), so the owner's edits to curated.json never fail them.
+      - name: Tests
+        run: python3 -m unittest discover -s tests -t .
+
+      # Raw responses go to RUNNER_TEMP, outside the uploaded site: their paging links contain the token.
+      # A failed fetch fails the run, so the last good snapshot stays online (no curated-only overwrite).
+      - name: Fetch Instagram
+        env:
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          IG_USER_ID: ${{ vars.IG_USER_ID }}
+          INSTAGRAM_INPUT: ${{ inputs.instagram }}
+        run: |
+          if [ "$INSTAGRAM_INPUT" = "false" ]; then
+            echo "::warning::Instagram skipped by the run input: publishing a curated-only snapshot"
+            exit 0
+          fi
+          if [ -z "$IG_ACCESS_TOKEN" ]; then
+            echo "::notice::IG_ACCESS_TOKEN is not set: publishing a curated-only snapshot"
+            exit 0
+          fi
+          # A token without IG_USER_ID is a setup mistake: fetch exits with an error instead of a silent curated-only run.
+          python3 -m pipeline.build fetch --out "$RUNNER_TEMP/raw"
+
+      - name: Build and validate the snapshot
+        run: python3 -m pipeline.build build --curated curated.json --raw "$RUNNER_TEMP/raw" --out site
+
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site
+          retention-days: 1
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

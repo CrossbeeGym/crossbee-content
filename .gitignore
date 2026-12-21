@@ -1,0 +1,8 @@
+# Build output and raw Graph API responses never enter git (ADR 0003: images only in the Pages artifact).
+site/
+raw/
+# Local dev snapshots (make dev-content) hold a test account's real posts: never commit them.
+build/
+__pycache__/
+*.pyc
+.DS_Store

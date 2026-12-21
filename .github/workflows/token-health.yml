@@ -1,0 +1,108 @@
+# Weekly: checks that the Instagram token still reads the account and fails loudly (a red run plus an open issue) when
+# it does not. A System User token generated with "Never" expiry needs nothing else. Only when the owner chose a
+# 60-day token (repository variable IG_TOKEN_EXPIRES=true) does it also refresh the token (README, step 2).
+# Also keeps both scheduled workflows enabled (GitHub pauses schedules after 60 days without repository activity).
+name: token-health
+
+on:
+  schedule:
+    - cron: "41 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+  issues: write
+
+concurrency:
+  group: token-health
+  cancel-in-progress: false
+
+env:
+  ISSUE_TITLE: Instagram token health check failed
+
+jobs:
+  health:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check configuration
+        id: config
+        env:
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+        run: |
+          if [ -n "$IG_ACCESS_TOKEN" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::IG_ACCESS_TOKEN is not set: nothing to check"
+          fi
+
+      # META_APP_ID/META_APP_SECRET are optional here: with them the check also reads the expiry date.
+      - name: Check the Instagram token
+        if: steps.config.outputs.ready == 'true'
+        env:
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          IG_USER_ID: ${{ vars.IG_USER_ID }}
+          META_APP_ID: ${{ vars.META_APP_ID }}
+          META_APP_SECRET: ${{ secrets.META_APP_SECRET }}
+        run: python3 -m pipeline.build check-token
+
+      # Expiring tokens only. GITHUB_TOKEN cannot write secrets, so gh uses the fine-grained PAT (this repository,
+      # Secrets: read and write).
+      - name: Refresh the Instagram token
+        if: steps.config.outputs.ready == 'true' && vars.IG_TOKEN_EXPIRES == 'true'
+        env:
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          META_APP_ID: ${{ vars.META_APP_ID }}
+          META_APP_SECRET: ${{ secrets.META_APP_SECRET }}
+          GH_TOKEN: ${{ secrets.SECRETS_PAT }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::IG_TOKEN_EXPIRES=true needs the SECRETS_PAT secret to store the refreshed token"
+            exit 1
+          fi
+          token_file="$RUNNER_TEMP/ig-token"
+          trap 'rm -f "$token_file"' EXIT
+          python3 -m pipeline.build refresh-token --out "$token_file"
+          gh secret set IG_ACCESS_TOKEN --repo "$GITHUB_REPOSITORY" < "$token_file"
+
+      # Loud: GitHub mails the failed scheduled run to whoever last edited the cron, which may not be the owner, so an
+      # issue is opened too (or commented on, if one is already open).
+      - name: Open an issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          number=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$ISSUE_TITLE\" in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --repo "$GITHUB_REPOSITORY" --body "Failed again: $RUN_URL"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$ISSUE_TITLE" --body "The weekly check could not read Instagram with IG_ACCESS_TOKEN: $RUN_URL
+
+          The app keeps showing the last published snapshot, but posts and stories stop updating. Fix: README, \"What can go wrong\"."
+          fi
+
+      - name: Close the issue when healthy again
+        if: success() && steps.config.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          number=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$ISSUE_TITLE\" in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh issue close "$number" --repo "$GITHUB_REPOSITORY" --comment "Healthy again."
+          fi
+
+      # Keepalive: re-enabling through the API is the community workaround for the 60-day pause (not verified that
+      # it resets the counter; any commit does). Runs even after a failed check.
+      - name: Keep the scheduled workflows enabled
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow enable content.yml --repo "$GITHUB_REPOSITORY"
+          gh workflow enable token-health.yml --repo "$GITHUB_REPOSITORY"

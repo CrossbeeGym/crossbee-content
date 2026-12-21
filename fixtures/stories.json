@@ -1,0 +1,43 @@
+{
+  "data": [
+    {
+      "id": "17950000000000001",
+      "media_type": "VIDEO",
+      "media_product_type": "STORY",
+      "media_url": "https://scontent.cdninstagram.com/o1/v/t16/f2/m69/fixture_story_01.mp4?_nc_cat=1&oh=00_FAKE&oe=67000101",
+      "thumbnail_url": "https://scontent.cdninstagram.com/v/t51.29350-15/fixture_story_01_thumb.jpg?_nc_cat=1&oh=00_FAKE&oe=67000111",
+      "permalink": "https://www.instagram.com/stories/crossbee_fixture/17950000000000001/",
+      "timestamp": "2026-12-21T08:15:00+0000"
+    },
+    {
+      "id": "17950000000000002",
+      "media_type": "VIDEO",
+      "media_product_type": "STORY",
+      "media_url": "https://scontent.cdninstagram.com/o1/v/t16/f2/m69/fixture_story_02.mp4?_nc_cat=1&oh=00_FAKE&oe=67000102",
+      "permalink": "https://www.instagram.com/stories/crossbee_fixture/17950000000000002/",
+      "timestamp": "2026-12-21T07:30:00+0000"
+    },
+    {
+      "id": "17950000000000003",
+      "media_type": "IMAGE",
+      "media_product_type": "STORY",
+      "media_url": "https://scontent.cdninstagram.com/v/t51.29350-15/fixture_story_03.jpg?_nc_cat=1&oh=00_FAKE&oe=67000103",
+      "permalink": "https://www.instagram.com/stories/crossbee_fixture/17950000000000003/",
+      "timestamp": "2026-12-20T19:40:00+0000"
+    },
+    {
+      "id": "17950000000000004",
+      "media_type": "IMAGE",
+      "media_product_type": "STORY",
+      "media_url": "https://scontent.cdninstagram.com/v/t51.29350-15/fixture_story_04.jpg?_nc_cat=1&oh=00_FAKE&oe=67000104",
+      "permalink": "https://www.instagram.com/stories/crossbee_fixture/17950000000000004/",
+      "timestamp": "2026-12-20T09:00:00+0000"
+    }
+  ],
+  "paging": {
+    "cursors": {
+      "before": "QVFIUmZAKRV9zdG9yaWVzX2JlZm9yZQZDZD",
+      "after": "QVFIUmZAKRV9zdG9yaWVzX2FmdGVyZAZDZD"
+    }
+  }
+}
