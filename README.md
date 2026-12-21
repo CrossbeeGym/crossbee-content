@@ -166,8 +166,9 @@ marker is only a news post: the app cannot tell it from any other post.
   in `curated.json` and the coach gave consent, the app links the post to the coach.
 - **Reels and videos**: the app shows the cover image with a play badge and opens the post in Instagram to play it
   (videos are never copied). Reels not shared to the feed are included too.
-- **Stories**: live stories (24 hours) appear as a stories ring; the app opens them in Instagram. The cover of a video
-  story is copied when Instagram provides one, otherwise the ring shows the club avatar.
+- **Stories**: while a story is live (24 hours), the app rings the club avatar on Home; a tap opens the club's
+  Instagram profile, where the stories are. Story pictures are not copied: the snapshot only says that a story is live
+  and until when (the other story fields are reserved and stay empty).
 
 The app gets the 30 newest posts, plus the newest post of each kind (so the schedule stays even after a month of
 daily WODs) and every notice that has not ended yet, from the newest ~100 posts.
@@ -204,8 +205,8 @@ daily WODs) and every notice that has not ended yet, from the newest ~100 posts.
   the coach.
 - `club.website`: when set, it wins over the Instagram profile's website (often a maps or link-in-bio share link).
 - `contacts.receptionPhone` and `hours.weekly` are what the app shows. Each run compares them with the Instagram bio
-  and warns when they disagree; the bio is shown only as the club's description text, never parsed into
-  hours or phone.
+  and warns when they disagree. The bio itself is not published (`club.bio` stays empty) and never becomes the
+  hours or the phone.
 - `prices`: `priceUah` is a whole number of hryvnias; `note` is a text map or `null`.
 
 Check locally before pushing (refuses while placeholders are left):

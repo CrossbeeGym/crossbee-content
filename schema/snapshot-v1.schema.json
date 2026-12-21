@@ -20,7 +20,7 @@
       "properties": {
         "name": { "$ref": "#/$defs/nonEmpty" },
         "instagram": { "$ref": "#/$defs/handle" },
-        "bio": { "type": ["string", "null"], "description": "Instagram biography, single language as posted." },
+        "bio": { "type": ["string", "null"], "description": "Reserved: the pipeline publishes null because no screen shows it (it reads the Instagram bio only to cross-check hours and phone). If ever filled: the biography, single language as posted." },
         "avatarUrl": { "$ref": "#/$defs/nullableUrl" },
         "website": { "type": ["string", "null"], "pattern": "^https?://" }
       }
@@ -128,7 +128,7 @@
       }
     },
     "stories": {
-      "description": "Optional (added after the first v1 sample; absent = []). Live Instagram stories for a stories ring, newest first. Hide a story once expiresAt has passed (a cached or bundled snapshot outlives it); open permalink to view it.",
+      "description": "Optional (added after the first v1 sample; absent = []). Live Instagram stories, newest first. The app only rings the club avatar while a story has not passed expiresAt (a cached or bundled snapshot outlives it) and opens the club's Instagram profile on tap. thumbnailUrl, width, height and permalink are reserved: no screen shows a story.",
       "type": "array",
       "items": {
         "type": "object",
@@ -137,7 +137,7 @@
         "properties": {
           "id": { "$ref": "#/$defs/id" },
           "type": { "enum": ["image", "video"] },
-          "thumbnailUrl": { "$ref": "#/$defs/nullableUrl", "description": "Re-hosted image, or the still of a video (videos are not re-hosted); null when there is none: show the club avatar." },
+          "thumbnailUrl": { "$ref": "#/$defs/nullableUrl", "description": "Reserved: the pipeline publishes null (stills are not re-hosted while no screen shows a story). If ever filled: a re-hosted image or video still; null still means none." },
           "width": { "type": ["integer", "null"], "minimum": 1 },
           "height": { "type": ["integer", "null"], "minimum": 1 },
           "permalink": { "type": "string", "pattern": "^https://www\\.instagram\\.com/" },

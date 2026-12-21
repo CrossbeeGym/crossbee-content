@@ -271,12 +271,17 @@ class BuildSnapshotTest(unittest.TestCase):
         self.assertEqual(transform.mentions(None), [])
 
     def test_mentions_follow_the_app_rule(self):
-        # Same cases as the app's CaptionsTest (CONTENT-5), so the two parsers agree on teamIds and links.
+        # Same cases as the app's CaptionsTest (CONTENT-5, CONTENT-6), so the two parsers agree on teamIds and links.
         cases = (
             ("дякуємо@coach_test і пошта@example.com", []),
             ("ß@coach_test, 7@coach_test, _@coach_test", []),
             ("@" + "a" * 31, []),
             ("@" + "a" * 30, ["a" * 30]),
+            ("Thanks @" + "a" * 30 + ".", ["a" * 30]),
+            ("Thanks @" + "a" * 30 + "…", ["a" * 30]),
+            ("Thanks @" + "a" * 30 + "..", ["a" * 30]),
+            ("Thanks @" + "a" * 30 + ".x", []),
+            ("@@x and (@x)", ["x"]),
             ("Thanks @handle_ and @a.b.", ["handle_", "a.b"]),
             ("Meet @ 10:00, @... and @@coach_test", []),
             ("(@coach_test) «@coach_b»", ["coach_test", "coach_b"]),
@@ -300,18 +305,15 @@ class BuildSnapshotTest(unittest.TestCase):
         self.assertEqual(snapshot["posts"], [])
         self.assertIn("reel/NOTHUMB/ has no media that could be copied", stderr.getvalue())
 
-    def test_stories_are_live_only_newest_first_and_videos_keep_a_still(self):
+    def test_stories_are_live_only_newest_first_and_no_still_is_copied(self):
         stories = self.build()["stories"]
         self.assertEqual([s["id"] for s in stories], ["17950000000000001", "17950000000000002", "17950000000000003"])
-        video, no_still, image = stories
-        self.assertEqual(video["type"], "video")
-        self.assertEqual(video["thumbnailUrl"], f"images/{STUB_NAME('story-17950000000000001')}")
+        video, _, image = stories
+        self.assertEqual((video["type"], image["type"]), ("video", "image"))
         self.assertEqual(video["expiresAt"], "2026-12-22T08:15:00Z")
-        self.assertIsNone(no_still["thumbnailUrl"])
-        self.assertIsNone(no_still["width"])
-        self.assertEqual(image["type"], "image")
-        self.assertTrue(all(".mp4" not in url for url in self.download.requested))
-        self.assertNotIn("fixture_story_04", " ".join(self.download.requested), "an expired story is not copied")
+        for story in stories:
+            self.assertEqual((story["thumbnailUrl"], story["width"], story["height"]), (None, None, None), story["id"])
+        self.assertNotIn("story", " ".join(self.download.requested), "story media is not downloaded")
 
     def test_no_stories_response_is_an_empty_list(self):
         snapshot = self.build(stories=None)
@@ -336,6 +338,10 @@ class BuildSnapshotTest(unittest.TestCase):
         self.assertNotIn("067", warnings, "the bio phone itself is not logged")
         self.assertEqual(snapshot["contacts"]["receptionPhone"], "+380000000000")
         self.assertEqual(snapshot["hours"]["weekly"], curated()["hours"]["weekly"])
+
+    def test_bio_is_read_for_the_cross_check_but_not_published(self):
+        self.assertTrue(load("profile.json")["biography"])
+        self.assertIsNone(self.build()["club"]["bio"])
 
     def test_bio_day_range_across_the_week_end(self):
         self.assertEqual(sorted(transform._bio_hours("Сб–Пн 10:00–14:00")), [0, 5, 6])

@@ -17,11 +17,11 @@ KIND_PRIORITY = ("wod", "schedule", "event")
 TAG = re.compile(r"#crossbee_(notice|wod|schedule|event)(?![\w])", re.IGNORECASE)
 # The one fixed form: [31.12–02.01] or [31.12] (en dash; a hyphen or em dash is accepted too).
 MARKER = re.compile(r"\[\s*(\d{1,2})\.(\d{1,2})\s*(?:[-–—]\s*(\d{1,2})\.(\d{1,2})\s*)?\]")
-# Instagram handles: ASCII letters, digits, "_" and "."; up to 30. Not after a letter or digit of any script (str \w is
-# Unicode: e-mail addresses, "дякуємо@…"), and not cut out of a longer run (that would name a different account). A
-# trailing "." ends the sentence (handles cannot end with one); "_" stays. Mirrors the app's Captions.mentionPattern
-# (crossbee-pass toolkit/content model/Captions.kt): change both together.
-MENTION = re.compile(r"(?<![\w.@])@([A-Za-z0-9_.]{1,30})(?![A-Za-z0-9_.])")
+# Instagram handles: ASCII letters, digits, "_" and "."; up to 30, never ending with "." (so a sentence dot or "…" after
+# a 30-character handle stays outside it). Not after a letter or digit of any script (str \w is Unicode: e-mail
+# addresses, "дякуємо@…"), and not cut out of a longer run (that would name a different account). Mirrors the app's
+# Captions.mentionPattern (crossbee-pass toolkit/content model/Captions.kt): change both together.
+MENTION = re.compile(r"(?<![\w.@])@([A-Za-z0-9._]{0,29}[A-Za-z0-9_])(?!\.*[A-Za-z0-9_])")
 STORY_LIFETIME = datetime.timedelta(hours=24)
 # Bio cross-check only (never the source): "Пн–Пт 08:00–22:00", "Сб 11:00-18:00", "Нд вихідний", "Sat 10.00–16.00".
 DAYS = ("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY")
@@ -182,8 +182,8 @@ def mentions(caption: str | None) -> list[str]:
     """Lower-cased @handles in caption order, without duplicates."""
     found = []
     for match in MENTION.finditer(caption or ""):
-        handle = match.group(1).rstrip(".").lower()
-        if handle and handle not in found:
+        handle = match.group(1).lower()
+        if handle not in found:
             found.append(handle)
     return found
 
@@ -227,24 +227,21 @@ def build_posts(items: list[dict], host: Host, today: datetime.date, coaches: di
     return posts, notices
 
 
-def build_stories(items: list[dict], host: Host, now: datetime.datetime) -> list[dict]:
-    """Live stories, newest first. Images copy media_url, videos only their thumbnail (null when Instagram gives none:
-    the app shows the club avatar). Stories past 24 hours are dropped even if a stale response still lists them."""
+def build_stories(items: list[dict], now: datetime.datetime) -> list[dict]:
+    """Live stories, newest first; past 24 hours they are dropped even if a stale response still lists them. The app
+    only rings the club avatar while one is live (gym.md, S11), so stills are not copied: thumbnailUrl, width and
+    height stay null (reserved in the schema) until a screen shows a story."""
     stories = []
     for item in sorted(items, key=lambda i: parse_instagram_time(i["timestamp"]), reverse=True):
         published = parse_instagram_time(item["timestamp"])
         if published + STORY_LIFETIME <= now:
             continue
-        kind = "video" if item.get("media_type") == "VIDEO" else "image"
-        source = item.get("thumbnail_url") if kind == "video" else item.get("media_url")
-        hosted = host(source, f"story-{item['id']}") if source else None
-        url, width, height = hosted if hosted else (None, None, None)
         stories.append({
             "id": item["id"],
-            "type": kind,
-            "thumbnailUrl": url,
-            "width": width,
-            "height": height,
+            "type": "video" if item.get("media_type") == "VIDEO" else "image",
+            "thumbnailUrl": None,
+            "width": None,
+            "height": None,
             "permalink": item["permalink"],
             "publishedAt": iso_utc(published),
             "expiresAt": iso_utc(published + STORY_LIFETIME),
@@ -430,7 +427,8 @@ def build_snapshot(
         "club": {
             "name": club["name"],
             "instagram": (me or {}).get("username") or club["instagram"],
-            "bio": (me or {}).get("biography") or None,
+            # Reserved: no screen shows the bio, so it is read only for the cross-check above and published as null.
+            "bio": None,
             "avatarUrl": avatar,
             "website": _website(me, club.get("website")),
         },
@@ -447,7 +445,7 @@ def build_snapshot(
         },
         "notices": notices,
         "posts": posts,
-        "stories": build_stories((stories_page or {}).get("data", []), host, now),
+        "stories": build_stories((stories_page or {}).get("data", []), now),
         "team": team,
         "prices": [
             {"id": p["id"], "title": dict(p["title"]), "priceUah": p["priceUah"], "note": _localized(p.get("note"))}

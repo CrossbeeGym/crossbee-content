@@ -21,7 +21,8 @@ MEDIA_FIELDS = (
     "id,caption,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp,is_shared_to_feed,"
     "children{id,media_type,media_url,thumbnail_url}"
 )
-STORY_FIELDS = "id,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp"
+# No media_url/thumbnail_url: story stills are not published (transform.build_stories).
+STORY_FIELDS = "id,media_type,media_product_type,permalink,timestamp"
 REQUIRED_PERMISSION = "instagram_basic"
 MAX_MEDIA_PAGES = 4
 TIMEOUT_SECONDS = 30

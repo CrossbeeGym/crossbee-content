@@ -66,7 +66,7 @@ class BuildCommandTest(unittest.TestCase):
             build.main(["build", "--curated", self.write_curated(data), "--out", str(self.out), "--now", NOW])
         self.assertIn("notices[new-coach]: text needs en", str(raised.exception.code))
 
-    def test_live_curated_placeholders_are_all_detected_by_the_swap(self):
+    def test_fixture_placeholders_are_all_detected_by_the_swap(self):
         self.assertTrue(transform.placeholder_markers(curated()))
         self.assertEqual(transform.placeholder_markers(without_placeholders(curated())), [])
 
