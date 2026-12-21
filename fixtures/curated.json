@@ -32,7 +32,19 @@
       {
         "date": "2027-01-01",
         "closed": true,
-        "note": { "uk": "Новий рік (заглушка)", "en": "New Year (placeholder)" }
+        "note": {
+          "uk": "Новий рік (заглушка)",
+          "en": "New Year (placeholder)",
+          "pl": "Nowy Rok (zaślepka)",
+          "sk": "Nový rok (ukážka)",
+          "lt": "Naujieji metai (pavyzdys)",
+          "de": "Neujahr (Platzhalter)",
+          "hu": "Újév (helykitöltő)",
+          "ro": "Anul Nou (exemplu)",
+          "it": "Capodanno (segnaposto)",
+          "fr": "Nouvel An (exemple)",
+          "es": "Año Nuevo (de prueba)"
+        }
       }
     ]
   },
@@ -41,7 +53,16 @@
       "id": "new-coach",
       "text": {
         "uk": "До команди приєднався Coach C (заглушка).",
-        "en": "Coach C has joined the team (placeholder)."
+        "en": "Coach C has joined the team (placeholder).",
+        "pl": "Do zespołu dołączył Coach C (zaślepka).",
+        "sk": "K tímu sa pridal Coach C (ukážka).",
+        "lt": "Prie komandos prisijungė Coach C (pavyzdys).",
+        "de": "Coach C ist neu im Team (Platzhalter).",
+        "hu": "Coach C csatlakozott a csapathoz (helykitöltő).",
+        "ro": "Coach C s-a alăturat echipei (exemplu).",
+        "it": "Coach C è entrato nel team (segnaposto).",
+        "fr": "Coach C a rejoint l’équipe (exemple).",
+        "es": "Coach C se ha unido al equipo (de prueba)."
       },
       "startsOn": "2026-12-20",
       "endsOn": "2027-01-10",
@@ -51,7 +72,16 @@
       "id": "water-maintenance",
       "text": {
         "uk": "12–13 січня без гарячої води в душових (заглушка).",
-        "en": "No hot water in the showers on 12–13 January (placeholder)."
+        "en": "No hot water in the showers on 12–13 January (placeholder).",
+        "pl": "12–13 stycznia brak ciepłej wody pod prysznicami (zaślepka).",
+        "sk": "12.–13. januára bez teplej vody v sprchách (ukážka).",
+        "lt": "Sausio 12–13 d. dušuose nebus karšto vandens (pavyzdys).",
+        "de": "Am 12.–13. Januar kein Warmwasser in den Duschen (Platzhalter).",
+        "hu": "Január 12–13-án nincs meleg víz a zuhanyzókban (helykitöltő).",
+        "ro": "Fără apă caldă la dușuri pe 12–13 ianuarie (exemplu).",
+        "it": "Niente acqua calda nelle docce il 12–13 gennaio (segnaposto).",
+        "fr": "Pas d’eau chaude dans les douches les 12–13 janvier (exemple).",
+        "es": "Sin agua caliente en las duchas el 12–13 de enero (de prueba)."
       },
       "startsOn": "2027-01-12",
       "endsOn": "2027-01-13",
@@ -61,7 +91,16 @@
       "id": "november-open-day",
       "text": {
         "uk": "День відкритих дверей (заглушка, вже минув).",
-        "en": "Open day (placeholder, already over)."
+        "en": "Open day (placeholder, already over).",
+        "pl": "Dzień otwarty (zaślepka, już się odbył).",
+        "sk": "Deň otvorených dverí (ukážka, už sa skončil).",
+        "lt": "Atvirų durų diena (pavyzdys, jau praėjo).",
+        "de": "Tag der offenen Tür (Platzhalter, bereits vorbei).",
+        "hu": "Nyílt nap (helykitöltő, már lezajlott).",
+        "ro": "Ziua porților deschise (exemplu, deja încheiată).",
+        "it": "Giornata a porte aperte (segnaposto, già conclusa).",
+        "fr": "Journée portes ouvertes (exemple, déjà passée).",
+        "es": "Jornada de puertas abiertas (de prueba, ya ha pasado)."
       },
       "startsOn": "2026-11-15",
       "endsOn": "2026-11-15",
@@ -72,7 +111,19 @@
     {
       "id": "coach-a",
       "name": "Coach A",
-      "role": { "uk": "Головний тренер (заглушка)", "en": "Head coach (placeholder)" },
+      "role": {
+        "uk": "Головний тренер (заглушка)",
+        "en": "Head coach (placeholder)",
+        "pl": "Główny trener (zaślepka)",
+        "sk": "Hlavný tréner (ukážka)",
+        "lt": "Vyriausiasis treneris (pavyzdys)",
+        "de": "Headcoach (Platzhalter)",
+        "hu": "Vezetőedző (helykitöltő)",
+        "ro": "Antrenor principal (exemplu)",
+        "it": "Capo allenatore (segnaposto)",
+        "fr": "Coach principal (exemple)",
+        "es": "Entrenador principal (de prueba)"
+      },
       "instagram": "coach_a_placeholder",
       "photoPost": "https://www.instagram.com/reel/FIXTURE0003/?igsh=copied-link-query",
       "consent": true
@@ -80,7 +131,19 @@
     {
       "id": "coach-b",
       "name": "Coach B",
-      "role": { "uk": "Тренер (заглушка)", "en": "Coach (placeholder)" },
+      "role": {
+        "uk": "Тренер (заглушка)",
+        "en": "Coach (placeholder)",
+        "pl": "Trener (zaślepka)",
+        "sk": "Tréner (ukážka)",
+        "lt": "Treneris (pavyzdys)",
+        "de": "Coach (Platzhalter)",
+        "hu": "Edző (helykitöltő)",
+        "ro": "Antrenor (exemplu)",
+        "it": "Allenatore (segnaposto)",
+        "fr": "Coach (exemple)",
+        "es": "Entrenador (de prueba)"
+      },
       "instagram": null,
       "photoPost": "https://www.instagram.com/p/FIXTURE0008/",
       "consent": true
@@ -88,7 +151,19 @@
     {
       "id": "coach-c",
       "name": "Coach C",
-      "role": { "uk": "Тренер з мобільності (заглушка)", "en": "Mobility coach (placeholder)" },
+      "role": {
+        "uk": "Тренер з мобільності (заглушка)",
+        "en": "Mobility coach (placeholder)",
+        "pl": "Trener mobilności (zaślepka)",
+        "sk": "Tréner mobility (ukážka)",
+        "lt": "Mobilumo treneris (pavyzdys)",
+        "de": "Mobility-Coach (Platzhalter)",
+        "hu": "Mobilitásedző (helykitöltő)",
+        "ro": "Antrenor de mobilitate (exemplu)",
+        "it": "Allenatore di mobilità (segnaposto)",
+        "fr": "Coach mobilité (exemple)",
+        "es": "Entrenador de movilidad (de prueba)"
+      },
       "instagram": "coach_c_placeholder",
       "photoPost": null,
       "consent": true
@@ -96,7 +171,19 @@
     {
       "id": "coach-d",
       "name": "Coach D",
-      "role": { "uk": "Тренер (заглушка)", "en": "Coach (placeholder)" },
+      "role": {
+        "uk": "Тренер (заглушка)",
+        "en": "Coach (placeholder)",
+        "pl": "Trener (zaślepka)",
+        "sk": "Tréner (ukážka)",
+        "lt": "Treneris (pavyzdys)",
+        "de": "Coach (Platzhalter)",
+        "hu": "Edző (helykitöltő)",
+        "ro": "Antrenor (exemplu)",
+        "it": "Allenatore (segnaposto)",
+        "fr": "Coach (exemple)",
+        "es": "Entrenador (de prueba)"
+      },
       "instagram": "coach_d_placeholder",
       "photoPost": null,
       "consent": false
@@ -105,19 +192,67 @@
   "prices": [
     {
       "id": "single-visit",
-      "title": { "uk": "Разове відвідування (заглушка)", "en": "Single visit (placeholder)" },
+      "title": {
+        "uk": "Разове відвідування (заглушка)",
+        "en": "Single visit (placeholder)",
+        "pl": "Jednorazowe wejście (zaślepka)",
+        "sk": "Jednorazový vstup (ukážka)",
+        "lt": "Vienkartinis apsilankymas (pavyzdys)",
+        "de": "Einzelbesuch (Platzhalter)",
+        "hu": "Egyszeri alkalom (helykitöltő)",
+        "ro": "Intrare unică (exemplu)",
+        "it": "Ingresso singolo (segnaposto)",
+        "fr": "Séance à l’unité (exemple)",
+        "es": "Sesión suelta (de prueba)"
+      },
       "priceUah": 111,
       "note": null
     },
     {
       "id": "month-unlimited",
-      "title": { "uk": "Абонемент на місяць, безліміт (заглушка)", "en": "Monthly unlimited (placeholder)" },
+      "title": {
+        "uk": "Абонемент на місяць, безліміт (заглушка)",
+        "en": "Monthly unlimited (placeholder)",
+        "pl": "Karnet miesięczny bez limitu (zaślepka)",
+        "sk": "Mesačná permanentka, neobmedzená (ukážka)",
+        "lt": "Mėnesio abonementas, neribotas (pavyzdys)",
+        "de": "Monatsabo, unbegrenzt (Platzhalter)",
+        "hu": "Havi korlátlan bérlet (helykitöltő)",
+        "ro": "Abonament lunar nelimitat (exemplu)",
+        "it": "Abbonamento mensile illimitato (segnaposto)",
+        "fr": "Abonnement mensuel illimité (exemple)",
+        "es": "Bono mensual ilimitado (de prueba)"
+      },
       "priceUah": 1111,
-      "note": { "uk": "Ціни-заглушки, не справжні.", "en": "Placeholder prices, not real." }
+      "note": {
+        "uk": "Ціни-заглушки, не справжні.",
+        "en": "Placeholder prices, not real.",
+        "pl": "Ceny to zaślepka, nie są prawdziwe.",
+        "sk": "Ukážkové ceny, nie skutočné.",
+        "lt": "Pavyzdinės kainos, ne tikros.",
+        "de": "Platzhalterpreise, nicht echt.",
+        "hu": "Helykitöltő árak, nem valódiak.",
+        "ro": "Prețuri de exemplu, nu sunt reale.",
+        "it": "Prezzi segnaposto, non reali.",
+        "fr": "Prix d’exemple, non réels.",
+        "es": "Precios de prueba, no son reales."
+      }
     },
     {
       "id": "month-12",
-      "title": { "uk": "12 тренувань на місяць (заглушка)", "en": "12 sessions a month (placeholder)" },
+      "title": {
+        "uk": "12 тренувань на місяць (заглушка)",
+        "en": "12 sessions a month (placeholder)",
+        "pl": "12 treningów w miesiącu (zaślepka)",
+        "sk": "12 tréningov mesačne (ukážka)",
+        "lt": "12 treniruočių per mėnesį (pavyzdys)",
+        "de": "12 Trainings pro Monat (Platzhalter)",
+        "hu": "12 edzés havonta (helykitöltő)",
+        "ro": "12 antrenamente pe lună (exemplu)",
+        "it": "12 allenamenti al mese (segnaposto)",
+        "fr": "12 séances par mois (exemple)",
+        "es": "12 sesiones al mes (de prueba)"
+      },
       "priceUah": 999,
       "note": null
     }
@@ -125,18 +260,90 @@
   "rules": [
     {
       "id": "first-visit",
-      "question": { "uk": "Що взяти на перше тренування? (заглушка)", "en": "What to bring to the first session? (placeholder)" },
-      "answer": { "uk": "Спортивний одяг, змінне взуття і воду (заглушка).", "en": "Sportswear, indoor shoes and water (placeholder)." }
+      "question": {
+        "uk": "Що взяти на перше тренування? (заглушка)",
+        "en": "What to bring to the first session? (placeholder)",
+        "pl": "Co zabrać na pierwszy trening? (zaślepka)",
+        "sk": "Čo si vziať na prvý tréning? (ukážka)",
+        "lt": "Ką pasiimti į pirmą treniruotę? (pavyzdys)",
+        "de": "Was bringe ich zum ersten Training mit? (Platzhalter)",
+        "hu": "Mit hozzak az első edzésre? (helykitöltő)",
+        "ro": "Ce să iau la primul antrenament? (exemplu)",
+        "it": "Cosa portare al primo allenamento? (segnaposto)",
+        "fr": "Que faut-il apporter à la première séance ? (exemple)",
+        "es": "¿Qué llevo al primer entrenamiento? (de prueba)"
+      },
+      "answer": {
+        "uk": "Спортивний одяг, змінне взуття і воду (заглушка).",
+        "en": "Sportswear, indoor shoes and water (placeholder).",
+        "pl": "Strój sportowy, obuwie na zmianę i wodę (zaślepka).",
+        "sk": "Športové oblečenie, prezuvky a vodu (ukážka).",
+        "lt": "Sportinę aprangą, pamaininę avalynę ir vandens (pavyzdys).",
+        "de": "Sportkleidung, saubere Hallenschuhe und Wasser (Platzhalter).",
+        "hu": "Sportruhát, váltócipőt és vizet (helykitöltő).",
+        "ro": "Echipament sportiv, încălțăminte de schimb și apă (exemplu).",
+        "it": "Abbigliamento sportivo, scarpe di ricambio e acqua (segnaposto).",
+        "fr": "Une tenue de sport, des chaussures de salle propres et de l’eau (exemple).",
+        "es": "Ropa deportiva, zapatillas limpias de interior y agua (de prueba)."
+      }
     },
     {
       "id": "entry",
-      "question": { "uk": "Як пройти на рецепції? (заглушка)", "en": "How do I check in at reception? (placeholder)" },
-      "answer": { "uk": "Покажіть QR-код перепустки (заглушка).", "en": "Show your pass QR code (placeholder)." }
+      "question": {
+        "uk": "Як пройти на рецепції? (заглушка)",
+        "en": "How do I check in at reception? (placeholder)",
+        "pl": "Jak wejść przez recepcję? (zaślepka)",
+        "sk": "Ako prejdem cez recepciu? (ukážka)",
+        "lt": "Kaip pažymėti atvykimą registratūroje? (pavyzdys)",
+        "de": "Wie checke ich an der Rezeption ein? (Platzhalter)",
+        "hu": "Hogyan lépek be a recepción? (helykitöltő)",
+        "ro": "Cum mă înregistrez la recepție? (exemplu)",
+        "it": "Come faccio il check-in alla reception? (segnaposto)",
+        "fr": "Comment passer à l’accueil ? (exemple)",
+        "es": "¿Cómo accedo en recepción? (de prueba)"
+      },
+      "answer": {
+        "uk": "Покажіть QR-код перепустки (заглушка).",
+        "en": "Show your pass QR code (placeholder).",
+        "pl": "Pokaż kod QR karnetu (zaślepka).",
+        "sk": "Ukáž QR kód preukazu (ukážka).",
+        "lt": "Parodykite leidimo QR kodą (pavyzdys).",
+        "de": "Zeig den QR-Code deines Passes (Platzhalter).",
+        "hu": "Mutasd fel a belépőd QR-kódját (helykitöltő).",
+        "ro": "Arată codul QR al permisului (exemplu).",
+        "it": "Mostra il codice QR della tessera (segnaposto).",
+        "fr": "Présentez le QR code de votre pass (exemple).",
+        "es": "Muestra el código QR de tu pase (de prueba)."
+      }
     },
     {
       "id": "late",
-      "question": { "uk": "Можна запізнитися на заняття? (заглушка)", "en": "Can I be late for a class? (placeholder)" },
-      "answer": { "uk": "Розминка обовʼязкова, приходьте вчасно (заглушка).", "en": "The warm-up is required, please come on time (placeholder)." }
+      "question": {
+        "uk": "Можна запізнитися на заняття? (заглушка)",
+        "en": "Can I be late for a class? (placeholder)",
+        "pl": "Czy można spóźnić się na zajęcia? (zaślepka)",
+        "sk": "Môžem prísť na tréning neskôr? (ukážka)",
+        "lt": "Ar galima vėluoti į užsiėmimą? (pavyzdys)",
+        "de": "Darf ich zu spät zum Kurs kommen? (Platzhalter)",
+        "hu": "Elkéshetek az óráról? (helykitöltő)",
+        "ro": "Pot întârzia la antrenament? (exemplu)",
+        "it": "Posso arrivare in ritardo a una lezione? (segnaposto)",
+        "fr": "Puis-je arriver en retard à un cours ? (exemple)",
+        "es": "¿Puedo llegar tarde a clase? (de prueba)"
+      },
+      "answer": {
+        "uk": "Розминка обовʼязкова, приходьте вчасно (заглушка).",
+        "en": "The warm-up is required, please come on time (placeholder).",
+        "pl": "Rozgrzewka jest obowiązkowa, przychodź na czas (zaślepka).",
+        "sk": "Rozcvička je povinná, príď načas (ukážka).",
+        "lt": "Apšilimas privalomas, ateikite laiku (pavyzdys).",
+        "de": "Das Aufwärmen ist Pflicht, komm bitte pünktlich (Platzhalter).",
+        "hu": "A bemelegítés kötelező, gyere időben (helykitöltő).",
+        "ro": "Încălzirea e obligatorie, vino la timp (exemplu).",
+        "it": "Il riscaldamento è obbligatorio, arriva puntuale (segnaposto).",
+        "fr": "L’échauffement est obligatoire, merci d’arriver à l’heure (exemple).",
+        "es": "El calentamiento es obligatorio, llega puntual (de prueba)."
+      }
     }
   ]
 }

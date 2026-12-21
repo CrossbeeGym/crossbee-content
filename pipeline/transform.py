@@ -17,8 +17,11 @@ KIND_PRIORITY = ("wod", "schedule", "event")
 TAG = re.compile(r"#crossbee_(notice|wod|schedule|event)(?![\w])", re.IGNORECASE)
 # The one fixed form: [31.12–02.01] or [31.12] (en dash; a hyphen or em dash is accepted too).
 MARKER = re.compile(r"\[\s*(\d{1,2})\.(\d{1,2})\s*(?:[-–—]\s*(\d{1,2})\.(\d{1,2})\s*)?\]")
-# Instagram handles: letters, digits, "_" and "."; not after a word character (an e-mail address is not a mention).
-MENTION = re.compile(r"(?<![\w.@])@([A-Za-z0-9_.]{1,30})")
+# Instagram handles: ASCII letters, digits, "_" and "."; up to 30. Not after a letter or digit of any script (str \w is
+# Unicode: e-mail addresses, "дякуємо@…"), and not cut out of a longer run (that would name a different account). A
+# trailing "." ends the sentence (handles cannot end with one); "_" stays. Mirrors the app's Captions.mentionPattern
+# (crossbee-pass toolkit/content model/Captions.kt): change both together.
+MENTION = re.compile(r"(?<![\w.@])@([A-Za-z0-9_.]{1,30})(?![A-Za-z0-9_.])")
 STORY_LIFETIME = datetime.timedelta(hours=24)
 # Bio cross-check only (never the source): "Пн–Пт 08:00–22:00", "Сб 11:00-18:00", "Нд вихідний", "Sat 10.00–16.00".
 DAYS = ("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY")

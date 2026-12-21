@@ -270,6 +270,20 @@ class BuildSnapshotTest(unittest.TestCase):
         self.assertEqual(transform.mentions("@Coach_A. hi @coach_a, write to a@b.com or @x.y"), ["coach_a", "x.y"])
         self.assertEqual(transform.mentions(None), [])
 
+    def test_mentions_follow_the_app_rule(self):
+        # Same cases as the app's CaptionsTest (CONTENT-5), so the two parsers agree on teamIds and links.
+        cases = (
+            ("дякуємо@coach_test і пошта@example.com", []),
+            ("ß@coach_test, 7@coach_test, _@coach_test", []),
+            ("@" + "a" * 31, []),
+            ("@" + "a" * 30, ["a" * 30]),
+            ("Thanks @handle_ and @a.b.", ["handle_", "a.b"]),
+            ("Meet @ 10:00, @... and @@coach_test", []),
+            ("(@coach_test) «@coach_b»", ["coach_test", "coach_b"]),
+        )
+        for caption, expected in cases:
+            self.assertEqual(transform.mentions(caption), expected, caption)
+
     def test_reels_keep_only_a_thumbnail_and_reels_off_the_feed_are_kept(self):
         by_id = {p["id"]: p for p in self.build()["posts"]}
         reel = by_id["17900000000000009"]
