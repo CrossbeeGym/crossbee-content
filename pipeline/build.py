@@ -161,8 +161,14 @@ def cmd_validate(args) -> None:
     print(f"{args.snapshot}: valid against {args.schema}")
 
 
+def _days_until(epoch: int) -> tuple[str, int]:
+    moment = datetime.datetime.fromtimestamp(epoch, datetime.timezone.utc)
+    return f"{moment:%Y-%m-%d}", (moment - datetime.datetime.now(datetime.timezone.utc)).days
+
+
 def cmd_check_token(args) -> None:
-    """Exit status 1 (a red run) when the token cannot read the account or expires within EXPIRY_WARNING_DAYS."""
+    """Exit status 1 (a red run) when the token cannot read the account, or when it expires or its data access ends within
+    EXPIRY_WARNING_DAYS. A data access date in the past is only reported: the check has just read the account."""
     token = _token()
     # Secrets are read when the job starts, so a token refreshed earlier in the same run reaches the check as a file.
     if args.token_file and Path(args.token_file).is_file():
@@ -177,11 +183,16 @@ def cmd_check_token(args) -> None:
     elif expires_at == 0:
         expiry = "never expires"
     else:
-        moment = datetime.datetime.fromtimestamp(expires_at, datetime.timezone.utc)
-        days = (moment - datetime.datetime.now(datetime.timezone.utc)).days
-        expiry = f"expires {moment:%Y-%m-%d} (in {days} days)"
+        date, days = _days_until(expires_at)
+        expiry = f"expires {date} (in {days} days)"
         if days < EXPIRY_WARNING_DAYS:
             sys.exit(f"token health check FAILED: the token {expiry}; refresh it or generate a new one (README, step 2)")
+    if result.get("data_access_expires_at"):  # 0 for a System User token
+        date, days = _days_until(result["data_access_expires_at"])
+        if 0 <= days < EXPIRY_WARNING_DAYS:
+            sys.exit(f"token health check FAILED: the token's data access ends {date} (in {days} days); "
+                     "generate a new one (README, step 2)")
+        expiry += f", data access until {date}" if days >= 0 else f", data access ended {date} but the account still reads"
     print(f"token OK: reads @{result['username']}, {expiry}")
 
 

@@ -88,7 +88,15 @@ business requires expiring tokens, choose 60 days and also set: repository varia
 variable `META_APP_ID` (the app id, App settings → Basic), secret `META_APP_SECRET` (the app secret, same page) and
 secret `SECRETS_PAT` (step 4). The weekly run then refreshes the token (Meta's `fb_exchange_token` exchange with
 `set_token_expires_in_60_days=true`) before the check, stores the new one, and checks that new token.
-`META_APP_ID` + `META_APP_SECRET` alone (without `IG_TOKEN_EXPIRES`) only let the health check print the expiry date.
+The health check reads the expiry date with the token itself; `META_APP_ID` + `META_APP_SECRET` alone (without
+`IG_TOKEN_EXPIRES`) are only needed if Meta refuses that.
+
+**Stopgap: a Page token.** When nobody can assign the club's account to the system user (step 2.3 needs a person with
+full control of the Facebook Page, or an Instagram login), a token of the Facebook Page linked to the account works too:
+`GET /{page-id}?fields=access_token` with a long-lived personal token that has `instagram_basic`, `pages_show_list` and
+`pages_read_engagement`. In use for local runs since 2026-12-27. Meta reports no expiry date for it, but a data access
+date about 90 days ahead; whether reads stop then is not verified, so the health check fails in the two weeks before it.
+It depends on one person's Facebook account: replace it with the System User token when that becomes possible.
 
 Not available with `instagram_basic`: other accounts' profiles (`business_discovery`) and posts the club is tagged in
 (`tags`) answer error #10. That is why coach names and photos stay in `curated.json`.
@@ -139,6 +147,7 @@ stays broken); it closes the issue by itself once the check is green again.
 | token-health: "the token lacks instagram_basic" | Generated without the permission | Step 2.4 with `instagram_basic` ticked |
 | token-health: "IG_USER_ID is not set or not numeric" / "does not carry the configured IG_USER_ID" | Variable missing or another account's id | Step 2.5, then step 3 |
 | token-health: "the token expires … refresh it or generate a new one" | A 60-day token close to its end (refresh not set up or failing) | Step 2.4 with *Never*, or the 60-day settings above |
+| token-health: "the token's data access ends …" | A Page or personal token about 90 days after it was made | Step 2.4, or make the Page token again (step 2, "Stopgap") |
 | token-health fails at `gh secret set` (HTTP 403/401) | `SECRETS_PAT` expired or lacks *Secrets: write* | Step 4 |
 | content fails at "Fetch Instagram" | Token problem (see above) or Meta outage | The app keeps the last good snapshot; fix the token. Urgent `curated.json` change (a closure notice) meanwhile: Actions → content → Run workflow with **Instagram unticked** — publishes curated content only, so posts disappear from the app until the next normal run |
 | content fails at "Build and validate" | A mistake in `curated.json` (the message names the field), or a placeholder left | Fix the field; the push runs the workflow again |
@@ -218,7 +227,7 @@ python3 -m pipeline.build build --out site
 ## Developer commands
 
 ```bash
-python3 -m unittest discover -s tests -t .                       # tests (fixtures only, no network)
+python3 -m unittest discover -s tests -t .                       # tests (fixtures only, no network; Windows: needs tzdata)
 python3 -m pipeline.build build --curated fixtures/curated.json --raw fixtures --source fixture \
   --now 2026-12-21T10:00:00Z --placeholder-images --out site     # fixture snapshot + generated placeholder images
 python3 -m pipeline.build validate path/to/snapshot.json         # schema + semantic checks

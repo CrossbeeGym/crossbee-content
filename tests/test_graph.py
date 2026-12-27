@@ -14,10 +14,11 @@ IG = "17841400000000000"
 class FakeGraph:
     """Maps request URLs to fixture files and records them."""
 
-    def __init__(self, permissions=("instagram_basic", "public_profile"), debug=None):
+    def __init__(self, permissions=("instagram_basic", "public_profile"), debug=None, page_token=False):
         self.urls = []
         self.permissions = permissions
-        self.debug = debug
+        self.debug = debug  # None: Meta refuses to inspect the token
+        self.page_token = page_token
 
     def __call__(self, url: str) -> dict:
         self.urls.append(url)
@@ -30,10 +31,14 @@ class FakeGraph:
             return load("media-page-2.json") if "after" in query else load("media.json")
         if path == f"{IG}/stories":
             return load("stories.json")
+        if path == "me/permissions" and self.page_token:
+            raise graph.GraphError("HTTP 400: (#100) Tried accessing nonexisting field (permissions)", 100)
         if path == "me/permissions":
             return {"data": [{"permission": p, "status": "granted"} for p in self.permissions]
                     + [{"permission": "pages_show_list", "status": "declined"}]}
         if path == "debug_token":
+            if self.debug is None:
+                raise graph.GraphError("HTTP 400: (#100) You must provide an app access token", 100)
             return {"data": self.debug}
         if path == "oauth/access_token":
             return {"access_token": "NEW_FAKE", "token_type": "bearer", "expires_in": 5183944}
@@ -85,7 +90,7 @@ class GraphTest(unittest.TestCase):
                 raise socket.timeout("timed out")
 
         cases = [
-            (SlowResponse(), "network error: timeout"),
+            (SlowResponse(), f"network error: {socket.timeout.__name__}"),  # "TimeoutError" since Python 3.10
             (io.BytesIO(b"<html>not json</html>"), "network error: JSONDecodeError"),
         ]
         for response, expected in cases:
@@ -104,10 +109,29 @@ class GraphTest(unittest.TestCase):
 
 
 class TokenHealthTest(unittest.TestCase):
-    def test_healthy_token_without_an_app_token_has_unknown_expiry(self):
-        fake = FakeGraph()
-        self.assertEqual(graph.check_token("TOKEN", IG, get=fake), {"username": "crossbee_fixture", "expires_at": None})
-        self.assertFalse(any("debug_token" in url for url in fake.urls))
+    def test_a_token_that_may_not_inspect_itself_has_unknown_expiry(self):
+        self.assertEqual(graph.check_token("TOKEN", IG, get=FakeGraph()),
+                         {"username": "crossbee_fixture", "expires_at": None, "data_access_expires_at": None})
+
+    def test_a_token_inspects_itself_without_an_app_token(self):
+        fake = FakeGraph(debug={"is_valid": True, "expires_at": 1800000000, "data_access_expires_at": 1800500000,
+                                "scopes": ["instagram_basic"]})
+        self.assertEqual(graph.check_token("TOKEN", IG, get=fake), {
+            "username": "crossbee_fixture", "expires_at": 1800000000, "data_access_expires_at": 1800500000})
+        self.assertEqual((fake.query(0)["input_token"], fake.query(0)["access_token"]), (["TOKEN"], ["TOKEN"]))
+
+    def test_page_token_is_checked_by_its_scopes(self):
+        debug = {"type": "PAGE", "is_valid": True, "expires_at": 0, "data_access_expires_at": 1800500000}
+        healthy = FakeGraph(page_token=True, debug={**debug, "scopes": ["pages_show_list", "instagram_basic"]})
+        self.assertEqual(graph.check_token("TOKEN", IG, get=healthy)["expires_at"], 0)
+        with self.assertRaises(graph.GraphError) as raised:
+            graph.check_token("TOKEN", IG, get=FakeGraph(page_token=True, debug={**debug, "scopes": ["pages_show_list"]}))
+        self.assertIn("lacks instagram_basic", str(raised.exception))
+
+    def test_a_token_that_reports_itself_invalid_fails(self):
+        with self.assertRaises(graph.GraphError) as raised:
+            graph.check_token("TOKEN", IG, get=FakeGraph(debug={"is_valid": False, "scopes": ["instagram_basic"]}))
+        self.assertIn("not valid", str(raised.exception))
 
     def test_missing_permission_fails(self):
         with self.assertRaises(graph.GraphError) as raised:
@@ -116,13 +140,13 @@ class TokenHealthTest(unittest.TestCase):
 
     def test_wrong_account_id_fails(self):
         with self.assertRaises(graph.GraphError):
-            graph.check_token("TOKEN", "17841499999999999", get=lambda url: {"id": "1", "data": [
-                {"permission": "instagram_basic", "status": "granted"}]})
+            graph.check_token("TOKEN", "17841499999999999", get=lambda url: {"id": "1", "data": {
+                "is_valid": True, "scopes": ["instagram_basic"]}})
 
     def test_app_token_reads_the_expiry(self):
         never = FakeGraph(debug={"is_valid": True, "expires_at": 0})
         self.assertEqual(graph.check_token("TOKEN", IG, get=never, app_token="1|S")["expires_at"], 0)
-        self.assertEqual(never.query(-1)["input_token"], ["TOKEN"])
+        self.assertEqual((never.query(0)["input_token"], never.query(0)["access_token"]), (["TOKEN"], ["1|S"]))
         with self.assertRaises(graph.GraphError):
             graph.check_token("TOKEN", IG, get=FakeGraph(debug={"is_valid": False}), app_token="1|S")
 

@@ -88,26 +88,39 @@ def scrub(page: dict) -> dict:
     return page
 
 
+def _inspect(token: str, get: Get, app_token: str | None) -> dict:
+    """debug_token: scopes and expiry dates. A token can inspect itself; the optional app token "<app id>|<app secret>"
+    is for the case where Meta refuses that. {} when nothing could be read: a broken token then fails the next request."""
+    try:
+        info = get(_url("debug_token", app_token or token, input_token=token)).get("data") or {}
+    except GraphError:
+        if app_token:
+            raise
+        return {}
+    if (info or app_token) and not info.get("is_valid"):
+        raise GraphError("debug_token says the token is not valid")
+    return info
+
+
 def check_token(token: str, ig_user_id: str, get: Get = get_json, app_token: str | None = None) -> dict:
     """Health check: the permission is granted, the account and its media read. Raises GraphError otherwise.
 
-    Returns {"username", "expires_at"}: expires_at is an epoch second, 0 for a token that never expires, None when it
-    cannot be read (debug_token needs an app token "<app id>|<app secret>", which is optional)."""
-    permissions = get(_url("me/permissions", token)).get("data", [])
-    granted = {p.get("permission") for p in permissions if p.get("status") == "granted"}
+    Works for System User, personal and Page tokens. Returns {"username", "expires_at", "data_access_expires_at"}: epoch
+    seconds, 0 for "never", None when Meta does not say."""
+    info = _inspect(token, get, app_token)
+    if info.get("scopes") is not None:
+        granted = set(info["scopes"])
+    else:  # not for Page tokens: they have no me/permissions
+        permissions = get(_url("me/permissions", token)).get("data", [])
+        granted = {p.get("permission") for p in permissions if p.get("status") == "granted"}
     if REQUIRED_PERMISSION not in granted:
         raise GraphError(f"the token lacks {REQUIRED_PERMISSION} (granted: {', '.join(sorted(granted)) or 'none'})")
     profile = get(_url(ig_user_id, token, fields="id,username"))
     if profile.get("id") != ig_user_id:
         raise GraphError("the profile response does not carry the configured IG_USER_ID")
     get(_url(f"{ig_user_id}/media", token, fields="id", limit="1"))
-    expires_at = None
-    if app_token:
-        data = get(_url("debug_token", app_token, input_token=token)).get("data", {})
-        if not data.get("is_valid"):
-            raise GraphError("debug_token says the token is not valid")
-        expires_at = int(data.get("expires_at", 0))
-    return {"username": profile.get("username"), "expires_at": expires_at}
+    return {"username": profile.get("username"), "expires_at": info.get("expires_at"),
+            "data_access_expires_at": info.get("data_access_expires_at")}
 
 
 def refresh_token(token: str, app_id: str, app_secret: str, get: Get = get_json) -> dict:

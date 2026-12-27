@@ -107,6 +107,16 @@ class TokenCommandsTest(unittest.TestCase):
             self.assertIn("token health check FAILED", str(raised.exception.code))
             self.assertIn(expected, str(raised.exception.code))
 
+    def test_data_access_end_fails_only_in_the_weeks_before_it(self):
+        def result(days):
+            moment = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=days, hours=1)
+            return {"username": "x", "expires_at": 0, "data_access_expires_at": int(moment.timestamp())}
+        self.assertIn("never expires, data access until", self.check(result(60))[0])
+        self.assertIn("but the account still reads", self.check(result(-3))[0])
+        with self.assertRaises(SystemExit) as raised:
+            self.check(result(5))
+        self.assertIn("data access ends", str(raised.exception.code))
+
     def test_missing_ig_user_id_is_refused(self):
         with self.assertRaises(SystemExit) as raised:
             self.check({"username": "x", "expires_at": 0}, env={"IG_ACCESS_TOKEN": "TOKEN"})
