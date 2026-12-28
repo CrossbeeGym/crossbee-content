@@ -133,6 +133,9 @@ Renewing: generate a new token with the same settings, replace `SECRETS_PAT`, de
    `https://crossbeegym.github.io/crossbee-content/v1/snapshot.json`.
 4. Actions → **token-health** → Run workflow, and check it is green.
 
+Switch it on only after the repository is public: the build job runs on macOS, whose `sips` scales pictures to 1080 px (the
+site is 11 MB instead of 21), and macOS minutes are free only in public repositories.
+
 To pause publishing, set `CONTENT_ENABLED` to `false`. Do not disable the content workflow in the Actions tab: the
 weekly job re-enables it (that is how it survives GitHub's 60-day pause of scheduled workflows).
 

@@ -59,7 +59,8 @@ def _run(command: list) -> None:
 
 def resize(data: bytes, max_width: int = MAX_WIDTH, run: Runner = _run, tool: str | None = None) -> bytes:
     """Scales an image down to max_width with macOS `sips` (the standard library cannot decode JPEG). Without sips, or
-    when it fails, the original bytes are kept: a too-large image is still a correct image. Used by local dev builds."""
+    when it fails, the original bytes are kept: a too-large image is still a correct image
+    (the app decodes it smaller). The publishing job runs on macOS for this reason."""
     width, _ = image_size(data)
     if width is None or width <= max_width:
         return data
@@ -76,6 +77,10 @@ def resize(data: bytes, max_width: int = MAX_WIDTH, run: Runner = _run, tool: st
         except (OSError, subprocess.SubprocessError) as error:
             warn(f"image {width} px wide kept as is: {type(error).__name__}")
             return data
+
+
+def download_resized(url: str) -> bytes:
+    return resize(download(url))
 
 
 HASH_CHARS = 12

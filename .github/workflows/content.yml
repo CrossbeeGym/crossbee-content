@@ -26,7 +26,9 @@ concurrency:
 jobs:
   build:
     if: vars.CONTENT_ENABLED == 'true'
-    runs-on: ubuntu-24.04
+    # macOS for `sips`, the only image resizer on a hosted runner without an install. Free in a public repository;
+    # in a private one a macOS minute costs ten Linux minutes, so enable the job only after the repo is public.
+    runs-on: macos-15
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

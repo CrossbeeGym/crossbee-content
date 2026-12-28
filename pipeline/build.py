@@ -80,7 +80,7 @@ def cmd_build(args) -> None:
     raw = Path(args.raw) if args.raw else None
     me, pages, stories = read_raw(raw) if raw and (raw / "profile.json").exists() else (None, [], None)
     version_dir = Path(args.out) / "v1"
-    fetch = images.placeholder_png if args.placeholder_images else images.download
+    fetch = images.placeholder_png if args.placeholder_images else images.download_resized
     store = images.ImageStore(version_dir, fetch)
     now = datetime.datetime.fromisoformat(args.now.replace("Z", "+00:00")) if args.now else datetime.datetime.now(datetime.timezone.utc)
     source = args.source or ("instagram" if me is not None else "curated")
@@ -136,7 +136,7 @@ def cmd_dev(args) -> None:
     version_dir = Path(args.out) / "v1"
     if version_dir.exists():
         shutil.rmtree(version_dir)  # stale images from an earlier run would otherwise pile up
-    store = images.ImageStore(version_dir, lambda url: images.resize(images.download(url)))
+    store = images.ImageStore(version_dir, images.download_resized)
     now = datetime.datetime.now(datetime.timezone.utc)
     try:
         snapshot = transform.build_snapshot(curated, me, pages, store.host, now, source="instagram", stories_page=stories)
