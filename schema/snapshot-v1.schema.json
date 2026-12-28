@@ -31,7 +31,7 @@
       "additionalProperties": false,
       "properties": {
         "receptionPhone": { "type": "string", "pattern": "^\\+[0-9]{9,15}$" },
-        "telegram": { "$ref": "#/$defs/handle" },
+        "telegram": { "oneOf": [{ "$ref": "#/$defs/handle" }, { "type": "null" }] },
         "address": { "$ref": "#/$defs/localized" },
         "location": {
           "type": "object",

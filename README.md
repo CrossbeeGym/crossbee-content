@@ -32,12 +32,12 @@ Nothing runs until step 5 is done. Steps 1–4 can wait: with steps 0 and 5 the 
 snapshot (`"source": "curated"`) — hours, notices, team, prices, rules — and Instagram posts join once the token
 works. Meta renames dashboard items often; if a name below differs, look for the closest match.
 
-### 0. Replace every placeholder in `curated.json`
+### 0. Check the facts in `curated.json`
 
-`curated.json` ships with fake values: phone `+380000000000`, location `0, 0`, and texts marked "(заглушка)" /
-"(placeholder)" — including the hours, prices, team and rules, which look plausible but are invented. Replace all of
-them with the real facts (see "Editing `curated.json`" below). The build **refuses to publish** while any marker is
-left and lists where; check locally with:
+Since 2026-12-28 `curated.json` holds the club's real address, phone, hours and prices, read from its Instagram and Google
+Maps. Check them before the first publication. `telegram` is `null`, and `team` and `rules` are empty, until the owner
+gives them; the app hides or explains what is missing. The build **refuses to publish** while a placeholder is left (phone
+`+380000000000`, location `0, 0`, a text with "заглушка" / "placeholder") and lists where; check locally with:
 
 ```bash
 python3 -m pipeline.build build --out site
@@ -213,6 +213,7 @@ daily WODs) and every notice that has not ended yet, from the newest ~100 posts.
   the name and photo down on the next run. `instagram` (handle without `@`, or `null`) links posts that `@mention`
   the coach.
 - `club.website`: when set, it wins over the Instagram profile's website (often a maps or link-in-bio share link).
+- `contacts.telegram`: the handle without `@`, or `null` (the app then shows no Telegram row).
 - `contacts.receptionPhone` and `hours.weekly` are what the app shows. Each run compares them with the Instagram bio
   and warns when they disagree. The bio itself is not published (`club.bio` stays empty) and never becomes the
   hours or the phone.

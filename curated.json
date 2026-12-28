@@ -1,142 +1,205 @@
 {
-  "$comment": "Hand-edited club content (placeholder values until the owner provides the real ones). Text maps need uk and en; pl, sk, lt, de, hu, ro, it, fr, es are optional; never ru. See README.",
+  "$comment": "Hand-edited club content, read from the club's own Instagram and Google Maps on 2026-12-28. Text maps need uk and en; pl, sk, lt, de, hu, ro, it, fr, es are optional; never ru. See README.",
   "club": {
     "name": "Crossbee",
-    "instagram": "crossbee_placeholder",
+    "instagram": "cross_bee_fitnessclub",
     "website": null
   },
   "contacts": {
-    "receptionPhone": "+380000000000",
-    "telegram": "crossbee_placeholder",
+    "receptionPhone": "+380938704546",
+    "telegram": null,
     "address": {
-      "uk": "просп. Волі, 49, Луцьк",
-      "en": "Voli Ave 49, Lutsk"
+      "uk": "просп. Волі, 49а, Луцьк",
+      "en": "Voli Ave 49a, Lutsk"
     },
     "location": {
-      "lat": 0.0,
-      "lng": 0.0
+      "lat": 50.7445248,
+      "lng": 25.3526016
     }
   },
   "hours": {
     "timeZone": "Europe/Kyiv",
     "weekly": [
-      { "day": "MONDAY", "open": "07:00", "close": "22:00" },
-      { "day": "TUESDAY", "open": "07:00", "close": "22:00" },
-      { "day": "WEDNESDAY", "open": "07:00", "close": "22:00" },
-      { "day": "THURSDAY", "open": "07:00", "close": "22:00" },
-      { "day": "FRIDAY", "open": "07:00", "close": "22:00" },
-      { "day": "SATURDAY", "open": "09:00", "close": "18:00" },
-      { "day": "SUNDAY", "open": "10:00", "close": "16:00" }
+      {
+        "day": "MONDAY",
+        "open": "07:00",
+        "close": "22:00"
+      },
+      {
+        "day": "TUESDAY",
+        "open": "07:00",
+        "close": "22:00"
+      },
+      {
+        "day": "WEDNESDAY",
+        "open": "07:00",
+        "close": "22:00"
+      },
+      {
+        "day": "THURSDAY",
+        "open": "07:00",
+        "close": "22:00"
+      },
+      {
+        "day": "FRIDAY",
+        "open": "07:00",
+        "close": "22:00"
+      },
+      {
+        "day": "SATURDAY",
+        "open": "07:00",
+        "close": "19:00"
+      },
+      {
+        "day": "SUNDAY",
+        "open": "09:00",
+        "close": "15:00"
+      }
     ],
     "exceptions": [
       {
+        "date": "2026-12-31",
+        "closed": false,
+        "open": "07:00",
+        "close": "15:00",
+        "note": {
+          "uk": "Скорочений день",
+          "en": "Shorter day"
+        }
+      },
+      {
         "date": "2027-01-01",
         "closed": true,
-        "note": { "uk": "Новий рік (заглушка)", "en": "New Year (placeholder)" }
+        "note": {
+          "uk": "Новий рік",
+          "en": "New Year"
+        }
       }
     ]
   },
-  "notices": [
-    {
-      "id": "new-coach",
-      "text": {
-        "uk": "До команди приєднався Coach C (заглушка).",
-        "en": "Coach C has joined the team (placeholder)."
-      },
-      "startsOn": "2026-12-20",
-      "endsOn": "2027-01-10",
-      "severity": "info"
-    },
-    {
-      "id": "water-maintenance",
-      "text": {
-        "uk": "12–13 січня без гарячої води в душових (заглушка).",
-        "en": "No hot water in the showers on 12–13 January (placeholder)."
-      },
-      "startsOn": "2027-01-12",
-      "endsOn": "2027-01-13",
-      "severity": "warning"
-    },
-    {
-      "id": "november-open-day",
-      "text": {
-        "uk": "День відкритих дверей (заглушка, вже минув).",
-        "en": "Open day (placeholder, already over)."
-      },
-      "startsOn": "2026-11-15",
-      "endsOn": "2026-11-15",
-      "severity": "info"
-    }
-  ],
-  "team": [
-    {
-      "id": "coach-a",
-      "name": "Coach A",
-      "role": { "uk": "Головний тренер (заглушка)", "en": "Head coach (placeholder)" },
-      "instagram": "coach_a_placeholder",
-      "photoPost": "https://www.instagram.com/reel/FIXTURE0003/?igsh=copied-link-query",
-      "consent": true
-    },
-    {
-      "id": "coach-b",
-      "name": "Coach B",
-      "role": { "uk": "Тренер (заглушка)", "en": "Coach (placeholder)" },
-      "instagram": null,
-      "photoPost": "https://www.instagram.com/p/FIXTURE0008/",
-      "consent": true
-    },
-    {
-      "id": "coach-c",
-      "name": "Coach C",
-      "role": { "uk": "Тренер з мобільності (заглушка)", "en": "Mobility coach (placeholder)" },
-      "instagram": "coach_c_placeholder",
-      "photoPost": null,
-      "consent": true
-    },
-    {
-      "id": "coach-d",
-      "name": "Coach D",
-      "role": { "uk": "Тренер (заглушка)", "en": "Coach (placeholder)" },
-      "instagram": null,
-      "photoPost": null,
-      "consent": false
-    }
-  ],
+  "notices": [],
+  "team": [],
   "prices": [
     {
-      "id": "single-visit",
-      "title": { "uk": "Разове відвідування (заглушка)", "en": "Single visit (placeholder)" },
-      "priceUah": 111,
-      "note": null
+      "id": "single",
+      "title": {
+        "uk": "Одноразовий",
+        "en": "Single visit"
+      },
+      "priceUah": 250,
+      "note": {
+        "uk": "1 тренування",
+        "en": "1 session"
+      }
+    },
+    {
+      "id": "morning-12",
+      "title": {
+        "uk": "Ранковий",
+        "en": "Morning"
+      },
+      "priceUah": 1200,
+      "note": {
+        "uk": "12 тренувань, з 7:00 до 16:00. Після 16:00: +100 грн",
+        "en": "12 sessions, 7:00–16:00. After 16:00: +100 UAH"
+      }
+    },
+    {
+      "id": "full-12",
+      "title": {
+        "uk": "Повний",
+        "en": "Full day"
+      },
+      "priceUah": 1300,
+      "note": {
+        "uk": "12 тренувань, з 7:00 до 22:00",
+        "en": "12 sessions, 7:00–22:00"
+      }
     },
     {
       "id": "month-unlimited",
-      "title": { "uk": "Абонемент на місяць, безліміт (заглушка)", "en": "Monthly unlimited (placeholder)" },
-      "priceUah": 1111,
-      "note": { "uk": "Ціни-заглушки, не справжні.", "en": "Placeholder prices, not real." }
+      "title": {
+        "uk": "Безлім",
+        "en": "Unlimited"
+      },
+      "priceUah": 1500,
+      "note": {
+        "uk": "Необмежений, на місяць",
+        "en": "Unlimited, one month"
+      }
     },
     {
-      "id": "month-12",
-      "title": { "uk": "12 тренувань на місяць (заглушка)", "en": "12 sessions a month (placeholder)" },
-      "priceUah": 999,
-      "note": null
+      "id": "year-unlimited",
+      "title": {
+        "uk": "Річний",
+        "en": "Yearly"
+      },
+      "priceUah": 15200,
+      "note": {
+        "uk": "Необмежений, на рік",
+        "en": "Unlimited, one year"
+      }
+    },
+    {
+      "id": "zsu-single",
+      "title": {
+        "uk": "ЗСУ: одноразовий",
+        "en": "Armed Forces of Ukraine: single visit"
+      },
+      "priceUah": 150,
+      "note": {
+        "uk": "1 тренування",
+        "en": "1 session"
+      }
+    },
+    {
+      "id": "zsu-morning-12",
+      "title": {
+        "uk": "ЗСУ: ранковий",
+        "en": "Armed Forces of Ukraine: morning"
+      },
+      "priceUah": 700,
+      "note": {
+        "uk": "12 тренувань, з 7:00 до 16:00",
+        "en": "12 sessions, 7:00–16:00"
+      }
+    },
+    {
+      "id": "zsu-full-12",
+      "title": {
+        "uk": "ЗСУ: повний",
+        "en": "Armed Forces of Ukraine: full day"
+      },
+      "priceUah": 800,
+      "note": {
+        "uk": "12 тренувань, з 7:00 до 22:00",
+        "en": "12 sessions, 7:00–22:00"
+      }
+    },
+    {
+      "id": "zsu-month-unlimited",
+      "title": {
+        "uk": "ЗСУ: безлім",
+        "en": "Armed Forces of Ukraine: unlimited"
+      },
+      "priceUah": 1000,
+      "note": {
+        "uk": "Необмежений, на місяць",
+        "en": "Unlimited, one month"
+      }
+    },
+    {
+      "id": "zsu-year-unlimited",
+      "title": {
+        "uk": "ЗСУ: річний",
+        "en": "Armed Forces of Ukraine: yearly"
+      },
+      "priceUah": 10200,
+      "note": {
+        "uk": "Необмежений, на рік",
+        "en": "Unlimited, one year"
+      }
     }
   ],
-  "rules": [
-    {
-      "id": "first-visit",
-      "question": { "uk": "Що взяти на перше тренування? (заглушка)", "en": "What to bring to the first session? (placeholder)" },
-      "answer": { "uk": "Спортивний одяг, змінне взуття і воду (заглушка).", "en": "Sportswear, indoor shoes and water (placeholder)." }
-    },
-    {
-      "id": "entry",
-      "question": { "uk": "Як пройти на рецепції? (заглушка)", "en": "How do I check in at reception? (placeholder)" },
-      "answer": { "uk": "Покажіть QR-код перепустки (заглушка).", "en": "Show your pass QR code (placeholder)." }
-    },
-    {
-      "id": "late",
-      "question": { "uk": "Можна запізнитися на заняття? (заглушка)", "en": "Can I be late for a class? (placeholder)" },
-      "answer": { "uk": "Розминка обовʼязкова, приходьте вчасно (заглушка).", "en": "The warm-up is required, please come on time (placeholder)." }
-    }
-  ]
+  "rules": []
 }

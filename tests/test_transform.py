@@ -320,6 +320,13 @@ class BuildSnapshotTest(unittest.TestCase):
         self.assertEqual(snapshot["stories"], [])
         self.assertEqual(schema.validate(snapshot, SCHEMA), [])
 
+    def test_unknown_telegram_is_published_as_null(self):
+        data = curated()
+        data["contacts"]["telegram"] = None
+        snapshot = self.build(data=data)
+        self.assertIsNone(snapshot["contacts"]["telegram"])
+        self.assertEqual(schema.validate(snapshot, SCHEMA), [])
+
     def test_bio_that_matches_curated_json_is_quiet(self):
         self.assertEqual(transform.bio_mismatches(load("profile.json")["biography"], curated()), [])
         self.assertEqual(transform.bio_mismatches(None, curated()), [])
