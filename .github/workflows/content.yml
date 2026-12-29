@@ -5,7 +5,9 @@ name: content
 
 on:
   schedule:
-    - cron: "23 * * * *"
+    # UTC: 07:23, 13:23 and 19:23 in Kyiv in winter, an hour later in summer. The club posts about once a week, but stories
+    # live 24 hours, and the app hides today's hours when the snapshot is over 7 days old: never go below once a day.
+    - cron: "23 5,11,17 * * *"
   push:
     branches: [main]
     paths: [curated.json, "pipeline/**", "schema/**", ".github/workflows/content.yml"]

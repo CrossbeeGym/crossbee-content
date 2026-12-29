@@ -1,4 +1,4 @@
-# Keeps the SHA-pinned actions current (a deprecated Pages action would otherwise break the hourly deploy unnoticed).
+# Keeps the SHA-pinned actions current (a deprecated Pages action would otherwise break the scheduled deploy unnoticed).
 version: 2
 updates:
   - package-ecosystem: github-actions

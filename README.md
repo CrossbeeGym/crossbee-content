@@ -23,7 +23,7 @@ caches images by URL, so a changed picture must get a new name.
 | `tests/` | `unittest` tests on the fixtures only (never on the live `curated.json`) |
 | `Makefile` | `make test`, `make dev-content`, `make serve-dev` (local dev snapshot, see "Real posts in a debug build") |
 | `build/` | Git-ignored output of `make dev-content` |
-| `.github/workflows/content.yml` | Hourly: fetch → build → validate → deploy to Pages |
+| `.github/workflows/content.yml` | Three times a day, and on every change of `curated.json`: fetch → build → validate → deploy to Pages. To publish sooner: Actions → **content** → Run workflow |
 | `.github/workflows/token-health.yml` | Weekly: check the Instagram token (red run + issue when broken), refresh it only if it expires, keep the schedules enabled |
 
 ## Owner setup (once)
