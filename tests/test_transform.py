@@ -547,6 +547,16 @@ class BuildSnapshotTest(unittest.TestCase):
         self.assertIsNone(snapshot["team"][0]["photoUrl"])
         self.assertEqual(schema.validate(snapshot, SCHEMA), [])
 
+    def test_price_group_and_short_title_are_published_only_when_given(self):
+        source = curated()
+        grouped = {"id": "af", "title": {"uk": "Група: тест", "en": "Group: test"}, "priceUah": 11,
+                   "group": "armed-forces", "shortTitle": {"uk": "Тест", "en": "Test"}}
+        source["prices"] = [source["prices"][0], grouped]
+        snapshot = transform.build_snapshot(source, None, [], lambda *args: None, NOW)
+        self.assertEqual([p.get("group") for p in snapshot["prices"]], [None, "armed-forces"])
+        self.assertEqual(snapshot["prices"][1]["shortTitle"], {"uk": "Тест", "en": "Test"})
+        self.assertNotIn("shortTitle", snapshot["prices"][0])
+
     def test_past_hours_exceptions_are_dropped(self):
         data = curated()
         data["hours"]["exceptions"].append({"date": "2026-12-01", "closed": False, "open": "10:00", "close": "14:00", "note": None})

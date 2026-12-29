@@ -174,7 +174,15 @@
           "id": { "$ref": "#/$defs/id" },
           "title": { "$ref": "#/$defs/localized" },
           "priceUah": { "type": "integer", "minimum": 0 },
-          "note": { "$ref": "#/$defs/nullableLocalized" }
+          "note": { "$ref": "#/$defs/nullableLocalized" },
+          "group": {
+            "enum": ["armed-forces"],
+            "description": "Optional (added 2026-12-30; absent = everyone). Who the price is for: the app lists the group under its own heading. An app that does not know the group keeps the price among the regular ones, so title always names the group."
+          },
+          "shortTitle": {
+            "$ref": "#/$defs/localized",
+            "description": "Optional (added 2026-12-30), only with group: title without the group's name, shown under the group's heading. Absent = title."
+          }
         }
       }
     },

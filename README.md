@@ -247,7 +247,9 @@ first, so older ones take their place.
 - `contacts.receptionPhone` and `hours.weekly` are what the app shows. Each run compares them with the Instagram bio
   and warns when they disagree. The bio itself is not published (`club.bio` stays empty) and never becomes the
   hours or the phone.
-- `prices`: `priceUah` is a whole number of hryvnias; `note` is a text map or `null`.
+- `prices`: `priceUah` is a whole number of hryvnias; `note` is a text map or `null`. `group` (optional, only
+  `"armed-forces"`) puts a price under its own heading in the app, and `shortTitle` is its title there. `title` still names
+  the group ("ЗСУ: ранковий"): older versions of the app show only that.
 - `pricesValidFrom`: the first day of the price list (`YYYY-MM-DD`), or `null`. Change it together with `prices`.
 - `factsCheckedOn`: until when the club's posts were compared with the hours, holidays and prices here. Not published.
   While a newer post talks about hours or prices, the content workflow keeps **one** issue open, "New posts about hours or

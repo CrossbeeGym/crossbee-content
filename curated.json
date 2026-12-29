@@ -174,6 +174,11 @@
         "uk": "ЗСУ: одноразовий",
         "en": "Armed Forces of Ukraine: single visit"
       },
+      "group": "armed-forces",
+      "shortTitle": {
+        "uk": "Одноразовий",
+        "en": "Single visit"
+      },
       "priceUah": 150,
       "note": {
         "uk": "1 тренування",
@@ -185,6 +190,11 @@
       "title": {
         "uk": "ЗСУ: ранковий",
         "en": "Armed Forces of Ukraine: morning"
+      },
+      "group": "armed-forces",
+      "shortTitle": {
+        "uk": "Ранковий",
+        "en": "Morning"
       },
       "priceUah": 700,
       "note": {
@@ -198,6 +208,11 @@
         "uk": "ЗСУ: повний",
         "en": "Armed Forces of Ukraine: full day"
       },
+      "group": "armed-forces",
+      "shortTitle": {
+        "uk": "Повний",
+        "en": "Full day"
+      },
       "priceUah": 800,
       "note": {
         "uk": "12 тренувань, з 7:00 до 22:00",
@@ -210,6 +225,11 @@
         "uk": "ЗСУ: безлім",
         "en": "Armed Forces of Ukraine: unlimited"
       },
+      "group": "armed-forces",
+      "shortTitle": {
+        "uk": "Безлім",
+        "en": "Unlimited"
+      },
       "priceUah": 1000,
       "note": {
         "uk": "Необмежений, на місяць",
@@ -221,6 +241,11 @@
       "title": {
         "uk": "ЗСУ: річний",
         "en": "Armed Forces of Ukraine: yearly"
+      },
+      "group": "armed-forces",
+      "shortTitle": {
+        "uk": "Річний",
+        "en": "Yearly"
       },
       "priceUah": 10200,
       "note": {

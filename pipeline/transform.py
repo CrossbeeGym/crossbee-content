@@ -575,15 +575,22 @@ def build_snapshot(
         "stories": build_stories((stories_page or {}).get("data", []), now),
         "team": team,
         "pricesValidFrom": curated.get("pricesValidFrom"),
-        "prices": [
-            {"id": p["id"], "title": dict(p["title"]), "priceUah": p["priceUah"], "note": _localized(p.get("note"))}
-            for p in curated.get("prices", [])
-        ],
+        "prices": [_price(p) for p in curated.get("prices", [])],
         "rules": [
             {"id": r["id"], "question": dict(r["question"]), "answer": dict(r["answer"])}
             for r in curated.get("rules", [])
         ],
     }
+
+
+def _price(price: dict) -> dict:
+    entry = {"id": price["id"], "title": dict(price["title"]), "priceUah": price["priceUah"], "note": _localized(price.get("note"))}
+    # Optional fields: absent means a price for everyone, shown by its title.
+    if price.get("group") is not None:
+        entry["group"] = price["group"]
+    if price.get("shortTitle") is not None:
+        entry["shortTitle"] = dict(price["shortTitle"])
+    return entry
 
 
 def semantic_errors(snapshot: dict) -> list[str]:

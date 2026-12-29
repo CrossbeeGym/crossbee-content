@@ -54,6 +54,13 @@ class SchemaTest(unittest.TestCase):
         self.assertTrue(self.errors_after(lambda s: s["prices"][0]["title"].pop("en")))
         self.assertEqual(self.errors_after(lambda s: s["notices"][0]["text"].pop("en")), [])
 
+    def test_price_group_is_optional_and_only_a_known_one(self):
+        def group(value):
+            return lambda s: s["prices"][0].update(group=value, shortTitle={"uk": "Тест", "en": "Test"})
+        self.assertNotIn("group", self.base["prices"][0])
+        self.assertEqual(self.errors_after(group("armed-forces")), [])
+        self.assertTrue(self.errors_after(group("students")))
+
     def test_open_hours_exception_needs_times(self):
         def change(s):
             s["hours"]["exceptions"][0]["closed"] = False
