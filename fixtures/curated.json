@@ -262,6 +262,29 @@
       },
       "priceUah": 999,
       "note": null
+    },
+    {
+      "id": "armed-forces-single",
+      "title": {
+        "uk": "ЗСУ: разове відвідування (заглушка)",
+        "en": "Armed Forces of Ukraine: single visit (placeholder)"
+      },
+      "group": "armed-forces",
+      "shortTitle": {
+        "uk": "Разове відвідування (заглушка)",
+        "en": "Single visit (placeholder)",
+        "pl": "Jednorazowe wejście (zaślepka)",
+        "sk": "Jednorazový vstup (ukážka)",
+        "lt": "Vienkartinis apsilankymas (pavyzdys)",
+        "de": "Einzelbesuch (Platzhalter)",
+        "hu": "Egyszeri alkalom (helykitöltő)",
+        "ro": "Intrare unică (exemplu)",
+        "it": "Ingresso singolo (segnaposto)",
+        "fr": "Séance à l’unité (exemple)",
+        "es": "Sesión suelta (de prueba)"
+      },
+      "priceUah": 11,
+      "note": null
     }
   ],
   "rules": [

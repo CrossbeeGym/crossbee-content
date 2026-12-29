@@ -55,6 +55,28 @@
       "timestamp": "2026-11-18T08:00:00+0000",
       "like_count": 5,
       "comments_count": 0
+    },
+    {
+      "id": "17900000000000011",
+      "caption": "Вітаємо @guest_athlete_fixture: 1 місце на вигаданому чемпіонаті (фікстура)! 🥇",
+      "media_type": "IMAGE",
+      "media_product_type": "FEED",
+      "media_url": "https://scontent.cdninstagram.com/v/t51.29350-15/fixture_0011.jpg?_nc_cat=1&oh=00_FAKE&oe=67000011",
+      "permalink": "https://www.instagram.com/p/FIXTURE0011/",
+      "timestamp": "2026-11-16T08:00:00+0000",
+      "like_count": 5,
+      "comments_count": 0
+    },
+    {
+      "id": "17900000000000012",
+      "caption": "Збираємо речі для вигаданого збору (фікстура). Посилання: https://example.com/jar/FIXTURE #crossbee_announcement",
+      "media_type": "IMAGE",
+      "media_product_type": "FEED",
+      "media_url": "https://scontent.cdninstagram.com/v/t51.29350-15/fixture_0012.jpg?_nc_cat=1&oh=00_FAKE&oe=67000012",
+      "permalink": "https://www.instagram.com/p/FIXTURE0012/",
+      "timestamp": "2026-11-14T08:00:00+0000",
+      "like_count": 5,
+      "comments_count": 0
     }
   ],
   "paging": {

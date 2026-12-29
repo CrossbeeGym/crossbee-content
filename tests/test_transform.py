@@ -223,9 +223,9 @@ class BuildSnapshotTest(unittest.TestCase):
 
     def test_posts_from_both_pages_newest_first_with_every_kind(self):
         posts = self.build()["posts"]
-        self.assertEqual(len(posts), 9)
+        self.assertEqual(len(posts), 11)
         self.assertEqual([p["publishedAt"] for p in posts], sorted((p["publishedAt"] for p in posts), reverse=True))
-        self.assertEqual({p["kind"] for p in posts}, {"news", "wod", "schedule", "notice", "event"})
+        self.assertEqual({p["kind"] for p in posts}, {"news", "wod", "schedule", "notice", "event", "achievement", "announcement"})
         self.assertEqual(posts[0]["publishedAt"], "2026-12-21T05:30:00Z")
 
     def test_media_urls_are_rewritten_and_videos_keep_only_a_thumbnail(self):
@@ -408,8 +408,8 @@ class BuildSnapshotTest(unittest.TestCase):
         self.assertIn("schedule", kinds)
         self.assertIn("event", kinds)
         self.assertIn("ig-17900000000000099", [n["id"] for n in snapshot["notices"]])
-        # 30 newest (all WODs) + newest schedule, event, news + the two running notices (holiday, summer).
-        self.assertEqual(len(snapshot["posts"]), transform.MAX_POSTS + 5)
+        # 30 newest (all WODs) + newest schedule, event, news, achievement, announcement + the two running notices (holiday, summer).
+        self.assertEqual(len(snapshot["posts"]), transform.MAX_POSTS + 7)
         self.assertNotIn("17900000000000007", {p["id"] for p in snapshot["posts"]}, "an ended old notice is not kept")
         published = [p["publishedAt"] for p in snapshot["posts"]]
         self.assertEqual(published, sorted(published, reverse=True))

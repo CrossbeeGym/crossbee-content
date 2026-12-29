@@ -63,7 +63,7 @@ class GraphTest(unittest.TestCase):
         fake = FakeGraph()
         pages = graph.fetch_media_pages("TOKEN", IG, get=fake)
         self.assertEqual(len(pages), 2)
-        self.assertEqual(sum(len(p["data"]) for p in pages), 10)
+        self.assertEqual(sum(len(p["data"]) for p in pages), 12)
         self.assertEqual(fake.query(0)["fields"], [graph.MEDIA_FIELDS])
         self.assertEqual(fake.query(0)["access_token"], ["TOKEN"])
         self.assertIn("is_shared_to_feed", graph.MEDIA_FIELDS)
