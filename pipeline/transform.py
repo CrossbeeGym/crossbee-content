@@ -384,8 +384,9 @@ def _localized(value):
 
 
 def shortcode(permalink: str | None) -> str | None:
-    """https://www.instagram.com/p/ABC/?igsh=…, …/reel/ABC/ and …/reels/ABC/ → ABC (the app's "Copy link" adds a query)."""
-    match = re.search(r"instagram\.com/(?:[^/?#]+/)?(?:p|reels?|tv)/([^/?#]+)", permalink or "")
+    """https://www.instagram.com/p/ABC/?igsh=…, …/reel/ABC/ and …/reels/ABC/ → ABC (the app's "Copy link" adds a query).
+    None for a link that does not name a post: /share/p/… carries another code, /reels/audio/… is a sound."""
+    match = re.search(r"instagram\.com/(?:(?!share/)[^/?#]+/)?(?:p|reels?|tv)/(?!audio/)([^/?#]+)", permalink or "")
     return match.group(1) if match else None
 
 
@@ -398,9 +399,11 @@ def hidden_post(entry) -> tuple[str, datetime.date | None]:
     if unknown:
         raise ValueError(f'only "post" and "after" are allowed, not {", ".join(unknown)}')
     post = entry["post"].strip()
-    code = shortcode(post) or (post if re.fullmatch(r"[A-Za-z0-9_-]+", post) else None)
-    if code is None:
-        raise ValueError(f"{post!r} is not the link of an Instagram post or its short code")
+    if "instagram.com/share/" in post:
+        raise ValueError(f"{post!r} is a share link and does not name the post: open it in a browser and copy the address from there")
+    code = shortcode(post) or post
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", code):
+        raise ValueError(f"{post!r} is not the link of an Instagram post (…/p/… or …/reel/…) or its short code")
     if entry.get("after") is None:
         return code, None
     after = iso_date(entry["after"])

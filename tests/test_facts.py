@@ -15,8 +15,11 @@ from unittest import mock
 from pipeline import build, facts
 from tests.support import FIXTURES, ROOT, curated
 
-D = datetime.date
 WORKFLOW = ROOT / ".github" / "workflows" / "content.yml"
+
+
+def moment(value: str) -> datetime.datetime:
+    return datetime.datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 
 def post(code: str, day: str, caption: str) -> dict:
@@ -30,7 +33,16 @@ class TopicsTest(unittest.TestCase):
             ("3 травня працюємо до 14:00", "hours"),
             ("У понеділок не працюємо", "hours"),
             ("Субота — вихідний день", "hours"),
+            ("6 січня працюємо до 14", "hours"),
+            ("Завтра працюватимемо з 9 до 13", "hours"),
+            ("8 березня — вихідний", "hours"),
+            ("Скорочений день: 24 грудня до 14:00", "hours"),
+            ("Скорочені дні перед святом", "hours"),
+            ("Працюємо до результату", ""),
+            ("На вихідних відбувся турнір", ""),
             ("З 4 травня нові ціни", "prices"),
+            ("Підвищення цін з 1 березня", "prices"),
+            ("Оновлено ціни", "prices"),
             ("Ціни на абонементи в каруселі", "prices"),
             ("Сертифікат на річний абонемент — лише 9999 грн", "prices"),
             ("З 1 червня нові ціни та зміни у графіку", "hours and prices"),
@@ -40,6 +52,15 @@ class TopicsTest(unittest.TestCase):
             (None, ""),
         ):
             self.assertEqual(facts.topics(caption), expected, caption)
+
+
+class CheckedUntilTest(unittest.TestCase):
+    def test_a_day_is_its_first_minute_in_kyiv_and_a_time_is_utc(self):
+        self.assertEqual(facts.checked_until("2026-12-30"), moment("2026-12-29T22:00:00Z"))
+        self.assertEqual(facts.checked_until("2026-07-01"), moment("2026-06-30T21:00:00Z"))
+        self.assertEqual(facts.checked_until("2026-12-30T08:15:00Z"), moment("2026-12-30T08:15:00Z"))
+        for value in ("30.12.2026", "2026-02-30", "2026-12-30 08:15", "2026-12-30T08:15:00", 20261230, None):
+            self.assertIsNone(facts.checked_until(value), value)
 
 
 class PendingTest(unittest.TestCase):
@@ -52,21 +73,32 @@ class PendingTest(unittest.TestCase):
     ]
 
     def test_only_newer_posts_about_hours_or_prices_newest_first(self):
-        self.assertEqual([p.line() for p in facts.pending(self.ITEMS, D(2026, 12, 20))], [
+        self.assertEqual([p.line() for p in facts.pending(self.ITEMS, facts.checked_until("2026-12-21"))], [
             "- 2026-12-24, prices: https://www.instagram.com/p/PRICES/",
             "- 2026-12-22, hours: https://www.instagram.com/p/HOURS/",
         ])
-        self.assertEqual(facts.pending(self.ITEMS, D(2026, 12, 24)), [])
+        self.assertEqual(facts.pending(self.ITEMS, facts.checked_until("2026-12-25")), [])
 
-    def test_the_day_is_the_day_in_kyiv(self):
+    def test_a_plain_day_still_lists_the_posts_of_that_day(self):
+        self.assertIn("SAME_DAY", facts.pending(self.ITEMS, facts.checked_until("2026-12-20"))[-1].link)
+
+    def test_the_day_shown_is_the_day_in_kyiv(self):
         late = dict(post("LATE", "2026-12-20", "Нові ціни"), timestamp="2026-12-20T22:30:00+0000")
-        self.assertEqual(facts.pending([late], D(2026, 12, 20))[0].published, D(2026, 12, 21))
+        self.assertTrue(facts.pending([late], facts.checked_until("2026-12-21"))[0].line().startswith("- 2026-12-21, "))
+
+    def test_the_time_in_the_issue_silences_the_listed_posts_and_no_later_one(self):
+        first = post("FIRST", "2026-12-22", "Нові ціни")
+        second = dict(post("SECOND", "2026-12-22", "Графік роботи залу"), timestamp="2026-12-22T10:00:01+0000")
+        body = facts.issue_body(facts.pending([first], facts.checked_until("2026-12-20")), "2026-12-20")
+        advised = facts.checked_until(re.search(r"set `factsCheckedOn` to `([^`]+)`", body).group(1))
+        self.assertEqual(facts.pending([first], advised), [])
+        self.assertEqual([p.link for p in facts.pending([first, second], advised)], [second["permalink"]], "the same day, later")
 
     def test_the_issue_says_which_posts_what_to_compare_and_how_to_silence_it(self):
         items = self.ITEMS + [post("NAMES", "2026-12-23", "Нові ціни, питайте @somebody")]
-        body = facts.issue_body(facts.pending(items, D(2026, 12, 20)), D(2026, 12, 20))
-        for expected in ("(2026-12-20)", "https://www.instagram.com/p/PRICES/", "https://www.instagram.com/p/HOURS/",
-                         "`hours.weekly`", "`prices`", "set `factsCheckedOn` to the date of the newest post above (`2026-12-24`)"):
+        body = facts.issue_body(facts.pending(items, facts.checked_until("2026-12-20")), "2026-12-20")
+        for expected in ("(`2026-12-20`)", "https://www.instagram.com/p/PRICES/", "https://www.instagram.com/p/HOURS/",
+                         "`hours.weekly`", "`prices`", "set `factsCheckedOn` to `2026-12-24T10:00:00Z`"):
             self.assertIn(expected, body)
         self.assertNotIn("@", body, "no captions: a handle would notify a stranger on GitHub")
 
@@ -97,7 +129,7 @@ class FactsCommandTest(unittest.TestCase):
         self.assertIn(outputs["posts"], outputs["body"])
 
     def test_nothing_pending_is_not_the_same_as_not_checked(self):
-        self.assertEqual(self.run_facts("2026-12-20")[0], {"checked": "true", "posts": "", "body": ""})
+        self.assertEqual(self.run_facts("2026-12-20T16:00:00Z")[0], {"checked": "true", "posts": "", "body": ""})
         self.assertEqual(self.run_facts(raw=self.dir / "no-instagram")[0], {}, "a curated-only run must not close the issue")
         self.assertEqual(self.run_facts(None)[0], {})
 
@@ -105,7 +137,7 @@ class FactsCommandTest(unittest.TestCase):
         for value in ("30.12.2026", "2999-01-01", 20261230):
             outputs, printed = self.run_facts(value)
             self.assertEqual(outputs, {})
-            self.assertIn("is not a past date like 2026-12-30", printed)
+            self.assertIn("is not a past day like 2026-12-30 or a time like", printed)
 
     def test_hidden_posts_are_compared_too(self):
         outputs, _ = self.run_facts("2026-11-17")

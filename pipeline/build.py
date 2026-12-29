@@ -108,26 +108,26 @@ def cmd_facts(args) -> None:
     """Looks for posts that may have made curated.json out of date. Never an error exit for a wrong date: this only raises
     an alarm, and publishing does not depend on it. On GitHub the result goes to the job that keeps the issue."""
     value = json.loads(Path(args.curated).read_text(encoding="utf-8")).get("factsCheckedOn")
-    today = transform.kyiv_date(datetime.datetime.now(datetime.timezone.utc))
-    checked_on = transform.iso_date(value)
+    checked = facts.checked_until(value)
     if value is None:
         print("factsCheckedOn is not set: posts are not compared with curated.json")
         return
-    if checked_on is None or checked_on > today:
-        warn(f"factsCheckedOn {value!r} is not a past date like 2026-12-30: new posts about hours and prices are not looked for")
+    if checked is None or checked > datetime.datetime.now(datetime.timezone.utc):
+        warn(f"factsCheckedOn {value!r} is not a past day like 2026-12-30 or a time like 2026-12-30T08:15:00Z: "
+             "new posts about hours and prices are not looked for")
         return
     raw = Path(args.raw)
     if not (raw / "profile.json").exists():
         print("no Instagram responses: nothing to compare with curated.json")
         return
     _, pages, _ = read_raw(raw)
-    posts = facts.pending([item for page in pages for item in page.get("data", [])], checked_on)
-    print(f"posts about hours or prices newer than {checked_on}: {len(posts)}")
+    posts = facts.pending([item for page in pages for item in page.get("data", [])], checked)
+    print(f"posts about hours or prices newer than {value}: {len(posts)}")
     for post in posts:
         print(post.line())
     set_output("checked", "true")
     set_output("posts", "\n".join(post.line() for post in posts))
-    set_output("body", facts.issue_body(posts, checked_on) if posts else "")
+    set_output("body", facts.issue_body(posts, value) if posts else "")
 
 
 def read_property(path: Path, key: str) -> str:

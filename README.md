@@ -159,7 +159,7 @@ stays broken); it closes the issue by itself once the check is green again.
 | content fails at "Build and validate" | A mistake in `curated.json` (the message names the field), or a placeholder left | Fix the field; the push runs the workflow again |
 | Run summary warns "photoPost is not among the fetched posts" | The coach's photo post is older than the newest ~100 posts | Use a newer post of that person |
 | Run summary warns "hiddenPosts …: not among the fetched posts" | The post is older than the newest ~100 posts or was deleted (then remove the entry), or the short code has a typing mistake (then the post is still in the app) | Check the entry in `curated.json` |
-| The issue "New posts about hours or prices: check curated.json" is open | The club posted about hours or prices after `factsCheckedOn` | Compare, correct `curated.json`, raise `factsCheckedOn` (see "Editing `curated.json`"); the next run closes the issue |
+| The issue "New posts about hours or prices: check curated.json" is open | The club posted about hours or prices after `factsCheckedOn` | Compare, correct `curated.json`, set `factsCheckedOn` to the time in the issue (see "Editing `curated.json`"); the next run closes the issue |
 | The job **facts-alarm** is red | GitHub refused to open or close that issue | The snapshot is published all the same; the next run tries again |
 | Run summary warns "the Instagram bio says …" or "the phone in the Instagram bio differs" | The Instagram bio and `curated.json` disagree (hours or reception phone) | Fix whichever is wrong; the app always shows `curated.json` |
 | GitHub email "scheduled workflows will be disabled" | 60 days without repository activity | Any commit (e.g. a `curated.json` edit) resets it |
@@ -221,8 +221,9 @@ first, so older ones take their place.
   `startsOn`, `endsOn` (`YYYY-MM-DD`, both included), `severity` (`info` or `warning`). Ended notices are dropped
   automatically.
 - `hiddenPosts`: Instagram posts the app must not show, for example an offer that has ended. `post` is the post's link
-  (Instagram → ⋯ → Copy link) or its short code, the part after `/p/` or `/reel/`. `after` (optional, `YYYY-MM-DD`) is the
-  last day the app still shows it; without `after` it is hidden from the next run on:
+  (Instagram → ⋯ → Copy link) or its short code, the part after `/p/` or `/reel/`. A link
+  with `/share/` does not name the post and is refused: open it in a browser and copy the address from there. `after`
+  (optional, `YYYY-MM-DD`) is the last day the app still shows it; without `after` it is hidden from the next run on:
 
   ```json
   "hiddenPosts": [
@@ -248,12 +249,12 @@ first, so older ones take their place.
   hours or the phone.
 - `prices`: `priceUah` is a whole number of hryvnias; `note` is a text map or `null`.
 - `pricesValidFrom`: the first day of the price list (`YYYY-MM-DD`), or `null`. Change it together with `prices`.
-- `factsCheckedOn`: the day (`YYYY-MM-DD`) when somebody last compared the hours, holidays and prices here with the
-  club's posts. Not published. While a newer post talks about hours or prices, the content workflow keeps **one** issue
-  open, "New posts about hours or prices: check curated.json", with the links; a further post adds a comment. Compare
-  (the numbers are often only in the picture), correct what differs, and set `factsCheckedOn` to the date of the newest
-  listed post or later: the next run closes the issue. Posts of that day count as compared. The workflow reads captions
-  only, so a post that says nothing about hours or prices in its text is not noticed.
+- `factsCheckedOn`: until when the club's posts were compared with the hours, holidays and prices here. Not published.
+  While a newer post talks about hours or prices, the content workflow keeps **one** issue open, "New posts about hours or
+  prices: check curated.json", with the links; a further post adds a comment. Compare (the numbers are often only in the
+  picture), correct what differs, and copy the time given in the issue (`"2026-12-30T08:15:00Z"`) here: it is the time of the newest listed post, so the next run closes the issue and any later
+  post is still noticed. A plain day (`"2026-12-30"`) works too, but posts of that day are then still listed. The workflow
+  reads captions only, so a post that says nothing about hours or prices in its text is not noticed.
 
 Check locally before pushing (refuses while placeholders are left):
 

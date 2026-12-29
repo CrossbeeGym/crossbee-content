@@ -277,6 +277,8 @@ class BuildSnapshotTest(unittest.TestCase):
         self.assertEqual(transform.shortcode("https://www.instagram.com/reels/AbC/"), "AbC")
         self.assertEqual(transform.shortcode("https://instagram.com/crossbee/p/AbC"), "AbC")
         self.assertIsNone(transform.shortcode("https://example.com/p/AbC"))
+        for no_post in ("share/p/AbC", "share/reel/AbC", "reels/audio/123", "reel/audio/123", "stories/crossbee/123"):
+            self.assertIsNone(transform.shortcode(f"https://www.instagram.com/{no_post}/"), no_post)
         self.assertIsNone(transform.shortcode(None))
 
     def test_a_hidden_post_is_gone_with_its_notice_and_its_pictures(self):
@@ -339,6 +341,10 @@ class BuildSnapshotTest(unittest.TestCase):
             ("FIXTURE0001", 'needs "post"'),
             ({"after": "2026-12-01"}, 'needs "post"'),
             ({"post": "https://example.com/p/ABC"}, "not the link of an Instagram post"),
+            ({"post": "https://www.instagram.com/share/p/ABC/"}, "is a share link and does not name the post"),
+            ({"post": "https://www.instagram.com/share/reel/ABC"}, "is a share link and does not name the post"),
+            ({"post": "https://www.instagram.com/reels/audio/123/"}, "not the link of an Instagram post"),
+            ({"post": "https://www.instagram.com/p/ABC,"}, "not the link of an Instagram post"),
             ({"post": "ABC", "after": "01.12.2026"}, "after must be a date like 2027-01-31"),
             ({"post": "ABC", "after": "2026-02-30"}, "after must be a date like 2027-01-31"),
             ({"post": "ABC", "until": "2026-12-01"}, 'only "post" and "after" are allowed, not until'),
