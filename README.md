@@ -172,12 +172,14 @@ One tag per post, anywhere in the caption, any letter case. Tags are removed fro
 | `#crossbee_schedule` | **Schedule** in Club | The newest `#crossbee_schedule` image is the current schedule |
 | `#crossbee_event` | Event post | "Add to calendar" comes later |
 | `#crossbee_achievement` | News, and the **Achievements** filter in Club | Rarely needed: a caption that congratulates (вітаємо, пишаємося) and names a competition or a result (1 місце, 🥇, чемпіонат, марафон, 52 км) is recognised without it; birthdays and invitations are not |
+| `#crossbee_announcement` | News | Rarely needed: changed hours, prices, offers, an event with a coming date or a registration, and fundraisers (a jar link or a card number) are recognised without it. When in doubt the post stays ordinary news |
 | (none) | News | Latest 3 on Home, all in Club |
 
 If a post has several tags, the order is: notice (with valid dates) → wod → schedule → event →
-achievement; any tag wins over a recognised achievement. Other hashtags
+achievement → announcement; any tag wins over a recognised achievement or announcement, and a recognised achievement wins
+over an announcement. Other hashtags
 (`#crossfit`, …) are fine and stay in the caption. A schedule change posted **without** `#crossbee_notice` and a date
-marker is only a news post: the app cannot tell it from any other post.
+marker is an announcement at most: it never becomes a banner and never changes the hours in the app.
 
 - **Coaches**: write `@handle` of a coach in the caption (any letter case). If that handle is the coach's `instagram`
   in `curated.json` and the coach gave consent, the app links the post to the coach.

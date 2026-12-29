@@ -60,6 +60,7 @@ class ClassifyTest(unittest.TestCase):
         self.assertEqual(self.kind("January #crossbee_schedule"), "schedule")
         self.assertEqual(self.kind("Party #crossbee_event"), "event")
         self.assertEqual(self.kind("Our team #crossbee_achievement"), "achievement")
+        self.assertEqual(self.kind("Our plans #crossbee_announcement"), "announcement")
         self.assertEqual(self.kind("Hello #crossfit"), "news")
         self.assertEqual(self.kind(None), "news")
 
@@ -81,13 +82,67 @@ class ClassifyTest(unittest.TestCase):
         for caption in (
             "Вітаємо з Днем народження! Це місце стало для нас домом",
             "Запрошуємо на забіг 20 червня о 9:00",
-            "З 4 травня нові ціни",
             "Вітаємо! Запрошуємо всіх на змагання 20 червня",
             "Вітаємо нових учасників клубу! Ми за 2 км від центру",
             "Вітаємо з Днем народження! Нехай буде більше рекордів",
             "Вітаємо! Залишилось 2 місця в групі",
         ):
             self.assertEqual(self.kind(caption), "news", caption)
+
+    def test_changed_hours_prices_offers_events_and_fundraisers_are_announcements(self):
+        for caption in (
+            "Режим роботи клубу на Різдво",
+            "Зміна графіка: 24 грудня працюємо з 9:00 до 14:00",
+            "Святковий графік: читайте на картинці",
+            "У неділю працюємо 10.00–15.00",
+            "1 січня зал «Тест» не працюватиме!",
+            "Завтра зал буде закритий",
+            "З 4 січня нові ціни",
+            "Оновили вартість абонемента",
+            "До дня клубу діє спеціальна пропозиція",
+            "Знижка 20% до п’ятниці",
+            "Даруємо знижку на річний абонемент",
+            "Збираємо на дрон.\nПосилання на банку в шапці профілю",
+            "Картка для донатів: 4000 0000 0000 0000",
+            "Реєстрація за посиланням у профілі",
+            "Запрошуємо на відкрите тренування 27 грудня",
+            "10.01 відбудеться семінар з мобільності",
+            "Проведемо турнір 7 лютого 2027",
+        ):
+            self.assertEqual(self.kind(caption), "announcement", caption)
+
+    def test_everyday_words_do_not_make_an_announcement(self):
+        for caption in (
+            "Попри щільний графік роботи ти знаходиш час на себе",
+            "Зміни графік — зміниться життя",
+            "Що не працює: дієти. Що працює: дисципліна",
+            "У нашому залі відмовки не працюють",
+            "Наш зал — це не закритий клуб, а дім",
+            "Працюємо до результату",
+            "Наші цінності: повага і праця",
+            "Чемпіони не роблять знижки на втому",
+            "Дякуємо всім! Збір закрито: 12 345 грн",
+            "2023 2024 2025 2026 — чотири роки разом",
+            "Семінар завершився, кошти з реєстрації передано",
+            "Запрошуємо до перегляду вправ для спини",
+        ):
+            self.assertEqual(self.kind(caption), "news", caption)
+
+    def test_an_event_needs_a_day_still_to_come(self):
+        self.assertEqual(self.kind("6 грудня відбувся турнір. Запрошуємо на тренування!"), "news")
+        self.assertEqual(self.kind("20 грудня нам 3 роки. Запрошуємо на тренування!"), "news", "the day of the post")
+        self.assertEqual(self.kind("Чемпіонат був 27.12.2025, а ми запрошуємо і вас"), "news", "a past year")
+        self.assertEqual(self.kind("Запрошуємо на літній табір 1 травня"), "news", "too far away to be sure of the year")
+        self.assertEqual(self.kind("Запрошуємо в суботу"), "news", "no date")
+
+    def test_an_achievement_is_not_an_announcement(self):
+        self.assertEqual(self.kind("Вітаємо, 1 місце! Діє спеціальна пропозиція"), "achievement")
+        self.assertEqual(self.kind("Вітаємо! Запрошуємо всіх на змагання 27 грудня"), "announcement")
+
+    def test_a_tag_wins_over_the_recognised_announcement(self):
+        self.assertEqual(self.kind("З 4 січня нові ціни #crossbee_event"), "event")
+        self.assertEqual(self.kind("З 4 січня нові ціни #crossbee_notice"), "news")
+        self.assertEqual(self.kind("З 4 січня нові ціни #crossfit"), "announcement")
 
     def test_a_tag_wins_over_the_recognised_achievement(self):
         self.assertEqual(self.kind("Вітаємо, 1 місце! #crossbee_event"), "event")

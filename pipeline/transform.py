@@ -12,9 +12,9 @@ KYIV = "Europe/Kyiv"
 MAX_POSTS = 30
 NOTICE_MAX_CHARS = 200
 NOTICE_SEVERITY_FROM_INSTAGRAM = "warning"
-KIND_PRIORITY = ("wod", "schedule", "event", "achievement")
+KIND_PRIORITY = ("wod", "schedule", "event", "achievement", "announcement")
 
-TAG = re.compile(r"#crossbee_(notice|wod|schedule|event|achievement)(?![\w])", re.IGNORECASE)
+TAG = re.compile(r"#crossbee_(notice|wod|schedule|event|achievement|announcement)(?![\w])", re.IGNORECASE)
 # The club congratulates its athletes in almost every second post and never tags them, so an untagged caption is an
 # achievement when it both praises and names a competition or a result. One alone is not enough: "вітаємо" also greets,
 # "місце" is also "a place" (only "2 місце" or "перше місце" counts). Birthdays and invitations are out whatever they name.
@@ -27,6 +27,44 @@ RESULT = re.compile(
     re.IGNORECASE,
 )
 NOT_A_RESULT = re.compile(r"\bзапрош\w*|\bреєстрац\w*|\bдн(?:ем|я)\s+народження\b", re.IGNORECASE)
+# Announcements are never tagged either: changed hours, prices, offers, events and fundraisers. Every pattern asks for a
+# whole phrase, because the single words are everyday ones ("щільний графік роботи", "не працює", "цінності", "запрошуємо
+# до перегляду"). A missed announcement is ordinary news; a wrong one hides among the important ones, so when in doubt: news.
+TIME_OF_DAY = r"\d{1,2}[:.]\d{2}(?!\d)"
+HOURS = re.compile(
+    r"\b(?:графік|режим)\w*\s+робот\w+\s+(?:залу|спортзалу|клубу|рецепції)\b"
+    r"|\bзмін[аиуі]\w*\s+(?:[ву]\s+)?графік[ауиі]\w*"
+    r"|\b(?:святков|скорочен)\w*\s+(?:дні\s*)?(?:[-–—:]\s*)?(?:особливий\s+)?графік"
+    rf"|\bпрацю(?:ємо|є|ватиме|ватимемо)\s+(?:(?:з|від|до)\s+)?{TIME_OF_DAY}"
+    r"|\b(?:зал|спортзал|клуб)\b[^.!?,\n]{0,30}\b(?:не\s+працю(?:є|ватиме)|зачинен\w*|закрито|буде\s+закрит\w+)\b",
+    re.IGNORECASE,
+)
+PRICES = re.compile(
+    r"\b(?:нов|оновлен)\w*\s+цін(?:а|и|у|ою|ами|ам|ах)?\b|\bзмін[аиуі]\w*\s+цін\b"
+    r"|\b(?:ціни|вартість)\s+(?:(?:на|за)\s+)?(?:\w+\s+)?(?:абонемент|тренуван|відвідуван)\w*",
+    re.IGNORECASE,
+)
+OFFER = re.compile(
+    r"\b(?:особлив|спеціальн|акційн|святков|чудов|вигідн)\w*\s+пропозиці[яюїй]\w*|\bпропозиція\s+(?:діє|дійсна|діятиме)\b"
+    r"|\bзнижк\w+\s+(?:на|для)\s+(?:\w+\s+){0,2}(?:абонемент|сертифікат|тренуван|відвідува|клієнт|студент|військов)\w*"
+    r"|\bзнижк\w+\s+(?:до\s+)?[-–—]?\s*\d|\d\s*%\s+знижк|\bакція\s+(?:діє|триває)\b",
+    re.IGNORECASE,
+)
+# Only what a donor needs: the jar's link or a 16-digit card number. The thanks afterwards ("дякуємо, збір закрито") have none.
+FUNDRAISER = re.compile(
+    r"\bsend\.monobank\.ua/jar/|\bпосиланн\w+\s+на\s+банку\b|(?<!\d)[45]\d{3}(?:[ \u00a0]?\d{4}){3}(?!\d)", re.IGNORECASE)
+REGISTRATION = re.compile(
+    r"\bреєстрація\s+(?:за\s+посиланням|на\s+рецепції|[ву]\s+(?:дірект|директ|direct)|відкрита|триває|до\s+\d)"
+    r"|\b(?:відкрито|відкриваємо|триває|розпочато)\s+реєстраці[яю]\b",
+    re.IGNORECASE,
+)
+# An event needs a day still to come: "2 травня відбувся чемпіонат" is a report.
+EVENT = re.compile(r"\b(?:запрошуємо|відбудеться|відбудуться|проведемо)\b", re.IGNORECASE)
+EVENT_HORIZON = datetime.timedelta(days=92)
+MONTHS = ("січня", "лютого", "березня", "квітня", "травня", "червня", "липня", "серпня", "вересня", "жовтня", "листопада",
+          "грудня")
+CALENDAR_DAY = re.compile(
+    rf"(?<![\d.:])(\d{{1,2}})(?:\s+({'|'.join(MONTHS)})\b|\.(0[1-9]|1[0-2])(?!\d))(?:[\s.](20\d{{2}})\b)?", re.IGNORECASE)
 # The one fixed form: [31.12–02.01] or [31.12] (en dash; a hyphen or em dash is accepted too).
 MARKER = re.compile(r"\[\s*(\d{1,2})\.(\d{1,2})\s*(?:[-–—]\s*(\d{1,2})\.(\d{1,2})\s*)?\]")
 # Instagram handles: ASCII letters, digits, "_" and "."; up to 30, never ending with "." (so a sentence dot or "…" after
@@ -139,6 +177,24 @@ def _is_achievement(caption: str) -> bool:
     return bool(PRAISE.search(caption) and RESULT.search(caption) and not NOT_A_RESULT.search(caption))
 
 
+def _names_a_coming_day(caption: str, published: datetime.date) -> bool:
+    """A day after the post, "20 червня" or "20.06" (with or without the year), at most EVENT_HORIZON away."""
+    for match in CALENDAR_DAY.finditer(caption):
+        month = MONTHS.index(match.group(2).lower()) + 1 if match.group(2) else int(match.group(3))
+        day = _nearest(int(match.group(1)), month, published)
+        if match.group(4) and day and day.year != int(match.group(4)):
+            continue
+        if day and published < day <= published + EVENT_HORIZON:
+            return True
+    return False
+
+
+def _is_announcement(caption: str, published: datetime.date) -> bool:
+    if any(pattern.search(caption) for pattern in (HOURS, PRICES, OFFER, FUNDRAISER, REGISTRATION)):
+        return True
+    return bool(EVENT.search(caption)) and _names_a_coming_day(caption, published)
+
+
 def classify(caption: str | None, published: datetime.date):
     """Returns (kind, marker or None). A #crossbee_notice post without a valid date marker is not a notice."""
     tags = {m.group(1).lower() for m in TAG.finditer(caption or "")}
@@ -149,8 +205,11 @@ def classify(caption: str | None, published: datetime.date):
     for kind in KIND_PRIORITY:
         if kind in tags:
             return kind, None
-    if caption and not tags and _is_achievement(caption):
-        return "achievement", None
+    if caption and not tags:
+        if _is_achievement(caption):
+            return "achievement", None
+        if _is_announcement(caption, published):
+            return "announcement", None
     return "news", None
 
 
