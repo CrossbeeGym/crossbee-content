@@ -41,7 +41,8 @@
             "lat": { "type": "number", "minimum": -90, "maximum": 90 },
             "lng": { "type": "number", "minimum": -180, "maximum": 180 }
           }
-        }
+        },
+        "routeVideoUrl": { "type": ["string", "null"], "pattern": "^https://[^\\s]+$", "description": "Optional (added 2026-12-30; absent = null). The club's own video of the walk to the door, opened outside the app; null when there is none." }
       }
     },
     "hours": {
@@ -162,6 +163,7 @@
         }
       }
     },
+    "pricesValidFrom": { "type": ["string", "null"], "format": "date", "description": "Optional (added 2026-12-30; absent = null). The first day the price list applies; null when unknown. generatedAt is not that date: it changes with every build." },
     "prices": {
       "type": "array",
       "items": {

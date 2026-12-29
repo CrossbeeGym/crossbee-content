@@ -38,6 +38,11 @@ class SchemaTest(unittest.TestCase):
         self.assertTrue(self.base["stories"])
         self.assertEqual(self.errors_after(drop), [])
 
+    def test_snapshots_from_before_the_price_date_and_the_route_video_stay_valid(self):
+        def drop(s):
+            del s["pricesValidFrom"], s["contacts"]["routeVideoUrl"]
+        self.assertEqual(self.errors_after(drop), [])
+
     def test_story_without_expiry_is_invalid(self):
         self.assertTrue(self.errors_after(lambda s: s["stories"][0].pop("expiresAt")))
 
@@ -74,6 +79,10 @@ class SchemaTest(unittest.TestCase):
             lambda s: s.update(extra=1),
             lambda s: s["posts"][0].update(kind="reel"),
             lambda s: s["team"][0].update(instagram="@coach"),
+            lambda s: s.update(pricesValidFrom="04.05.2026"),
+            lambda s: s.update(pricesValidFrom="2026-02-30"),
+            lambda s: s["contacts"].update(routeVideoUrl="http://insecure.example/video"),
+            lambda s: s["contacts"].update(routeVideoUrl=""),
         ]
         for index, change in enumerate(cases):
             self.assertTrue(self.errors_after(change), f"case {index} should fail")

@@ -18,7 +18,7 @@ caches images by URL, so a changed picture must get a new name.
 
 | Path | What |
 | --- | --- |
-| `curated.json` | Contacts, hours, exceptions, notices, team, prices, rules (edit this) |
+| `curated.json` | Contacts, hours, exceptions, notices, hidden posts, team, prices, rules (edit this) |
 | `pages/` | Web pages published as they are. `privacy/index.html` is the app's privacy policy, Ukrainian and English: the app and the store listings link to its address, so never move it. Change both languages, the date, and the app repository's `docs/store/store-forms.md` together |
 | `pipeline/` | Python 3.9+ standard library only: `graph.py` (Instagram calls), `transform.py` (merge), `images.py` (re-hosting), `schema.py` (JSON Schema subset), `build.py` (command line) |
 | `fixtures/` | Instagram Graph API responses in the shapes of a real probe (2026-12-21) with invented content, and a test copy of `curated.json` (all fake data) |
@@ -158,6 +158,7 @@ stays broken); it closes the issue by itself once the check is green again.
 | content fails at "Fetch Instagram" | Token problem (see above) or Meta outage | The app keeps the last good snapshot; fix the token. Urgent `curated.json` change (a closure notice) meanwhile: Actions → content → Run workflow with **Instagram unticked** — publishes curated content only, so posts disappear from the app until the next normal run |
 | content fails at "Build and validate" | A mistake in `curated.json` (the message names the field), or a placeholder left | Fix the field; the push runs the workflow again |
 | Run summary warns "photoPost is not among the fetched posts" | The coach's photo post is older than the newest ~100 posts | Use a newer post of that person |
+| Run summary warns "hiddenPosts …: not among the fetched posts" | The post is older than the newest ~100 posts or was deleted (then remove the entry), or the short code has a typing mistake (then the post is still in the app) | Check the entry in `curated.json` |
 | Run summary warns "the Instagram bio says …" or "the phone in the Instagram bio differs" | The Instagram bio and `curated.json` disagree (hours or reception phone) | Fix whichever is wrong; the app always shows `curated.json` |
 | GitHub email "scheduled workflows will be disabled" | 60 days without repository activity | Any commit (e.g. a `curated.json` edit) resets it |
 
@@ -190,7 +191,8 @@ marker is an announcement at most: it never becomes a banner and never changes t
   and until when (the other story fields are reserved and stay empty).
 
 The app gets the 30 newest posts, plus the newest post of each kind (so the schedule stays even after a month of
-daily WODs) and every notice that has not ended yet, from the newest ~100 posts.
+daily WODs) and every notice that has not ended yet, from the newest ~100 posts. Posts in `hiddenPosts` are left out
+first, so older ones take their place.
 
 **Notice dates**: one marker in the fixed form `[DD.MM–DD.MM]` (from–to, both days included) or `[DD.MM]` (one day):
 
@@ -216,6 +218,20 @@ daily WODs) and every notice that has not ended yet, from the newest ~100 posts.
 - `notices`: `id` (letters, digits, `-`, `_`), `text` (needs `uk` **and** `en`; the build refuses otherwise),
   `startsOn`, `endsOn` (`YYYY-MM-DD`, both included), `severity` (`info` or `warning`). Ended notices are dropped
   automatically.
+- `hiddenPosts`: Instagram posts the app must not show, for example an offer that has ended. `post` is the post's link
+  (Instagram → ⋯ → Copy link) or its short code, the part after `/p/` or `/reel/`. `after` (optional, `YYYY-MM-DD`) is the
+  last day the app still shows it; without `after` it is hidden from the next run on:
+
+  ```json
+  "hiddenPosts": [
+    { "post": "https://www.instagram.com/p/ABC123/" },
+    { "post": "DEF456", "after": "2027-01-01" }
+  ]
+  ```
+
+  A hidden post is gone completely: no news, no banner, no schedule or WOD, and its pictures are not copied. It stays on
+  Instagram. A coach's `photoPost` still works with a hidden post. The list is not in the snapshot, but this file is
+  public: do not write here why a post is hidden (other fields than `post` and `after` are refused).
 - `team`: a person appears **only with `"consent": true`** (name and photo). `photoPost` = the link of one of the
   club's Instagram posts that shows the person (Instagram → ⋯ → Copy link); its first image becomes the photo. Only
   the newest ~100 posts can be found (the Instagram API cannot look a post up by its link): when the post is older,
@@ -224,10 +240,12 @@ daily WODs) and every notice that has not ended yet, from the newest ~100 posts.
   the coach.
 - `club.website`: when set, it wins over the Instagram profile's website (often a maps or link-in-bio share link).
 - `contacts.telegram`: the handle without `@`, or `null` (the app then shows no Telegram row).
+- `contacts.routeVideoUrl`: an `https://` link to the club's own video of the walk to the door, or `null`.
 - `contacts.receptionPhone` and `hours.weekly` are what the app shows. Each run compares them with the Instagram bio
   and warns when they disagree. The bio itself is not published (`club.bio` stays empty) and never becomes the
   hours or the phone.
 - `prices`: `priceUah` is a whole number of hryvnias; `note` is a text map or `null`.
+- `pricesValidFrom`: the first day of the price list (`YYYY-MM-DD`), or `null`. Change it together with `prices`.
 
 Check locally before pushing (refuses while placeholders are left):
 

@@ -9,13 +9,14 @@
     "receptionPhone": "+380938704546",
     "telegram": null,
     "address": {
-      "uk": "просп. Волі, 49а, Луцьк",
-      "en": "Voli Ave 49a, Lutsk"
+      "uk": "просп. Волі, 49а (CityPark), Луцьк",
+      "en": "Voli Ave 49a (CityPark), Lutsk"
     },
     "location": {
       "lat": 50.7445248,
       "lng": 25.3526016
-    }
+    },
+    "routeVideoUrl": "https://www.instagram.com/reel/DeM4CqxMjql/"
   },
   "hours": {
     "timeZone": "Europe/Kyiv",
@@ -78,7 +79,29 @@
     ]
   },
   "notices": [],
+  "hiddenPosts": [
+    {
+      "post": "DX6t4g_jDwf"
+    },
+    {
+      "post": "DXmgBtXDIXF",
+      "after": "2026-05-03"
+    },
+    {
+      "post": "DZW5sm6sPpL",
+      "after": "2026-06-20"
+    },
+    {
+      "post": "DbaeJhPMXsW",
+      "after": "2026-08-01"
+    },
+    {
+      "post": "Dgz0ZSQqsMw",
+      "after": "2027-01-01"
+    }
+  ],
   "team": [],
+  "pricesValidFrom": "2026-05-04",
   "prices": [
     {
       "id": "single",

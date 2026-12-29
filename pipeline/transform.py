@@ -110,6 +110,16 @@ def iso_utc(moment: datetime.datetime) -> str:
     return moment.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def iso_date(value) -> datetime.date | None:
+    """YYYY-MM-DD as a date, None for anything else (date.fromisoformat takes more forms from Python 3.11 on)."""
+    if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+        return None
+    try:
+        return datetime.date.fromisoformat(value)
+    except ValueError:
+        return None
+
+
 def _nearest(day: int, month: int, anchor: datetime.date) -> datetime.date | None:
     candidates = []
     for year in (anchor.year - 1, anchor.year, anchor.year + 1):
@@ -374,9 +384,40 @@ def _localized(value):
 
 
 def shortcode(permalink: str | None) -> str | None:
-    """https://www.instagram.com/p/ABC/?igsh=… and …/reel/ABC/ both → ABC (the app's "Copy link" adds a query)."""
-    match = re.search(r"instagram\.com/(?:[^/?#]+/)?(?:p|reel|tv)/([^/?#]+)", permalink or "")
+    """https://www.instagram.com/p/ABC/?igsh=…, …/reel/ABC/ and …/reels/ABC/ → ABC (the app's "Copy link" adds a query)."""
+    match = re.search(r"instagram\.com/(?:[^/?#]+/)?(?:p|reels?|tv)/([^/?#]+)", permalink or "")
     return match.group(1) if match else None
+
+
+def hidden_post(entry) -> tuple[str, datetime.date | None]:
+    """One hiddenPosts entry as (shortcode, last day the post is still shown or None). Raises ValueError with the reason:
+    an entry that is skipped would leave a post online that somebody wanted gone."""
+    if not isinstance(entry, dict) or not isinstance(entry.get("post"), str):
+        raise ValueError('needs "post": the link of the post or its short code')
+    unknown = sorted(set(entry) - {"post", "after"})
+    if unknown:
+        raise ValueError(f'only "post" and "after" are allowed, not {", ".join(unknown)}')
+    post = entry["post"].strip()
+    code = shortcode(post) or (post if re.fullmatch(r"[A-Za-z0-9_-]+", post) else None)
+    if code is None:
+        raise ValueError(f"{post!r} is not the link of an Instagram post or its short code")
+    if entry.get("after") is None:
+        return code, None
+    after = iso_date(entry["after"])
+    if after is None:
+        raise ValueError(f"after must be a date like 2027-01-31, not {entry['after']!r}")
+    return code, after
+
+
+def visible_items(curated: dict, items: list[dict], today: datetime.date) -> list[dict]:
+    """The fetched posts without the hidden ones. Everything a post can become (news, today's WOD, the schedule, a notice)
+    and every picture of it is made from this list, so a hidden post cannot come back another way."""
+    hidden = [hidden_post(entry) for entry in curated.get("hiddenPosts") or []]
+    fetched = {shortcode(item.get("permalink")) for item in items}
+    for code in sorted({code for code, _ in hidden} - fetched) if items else []:
+        warn(f"hiddenPosts {code}: not among the fetched posts (older than the newest ~100, deleted, or a typing mistake)")
+    gone = {code for code, after in hidden if after is None or today > after}
+    return [item for item in items if shortcode(item.get("permalink")) not in gone]
 
 
 def build_team(curated_team: list[dict], items: list[dict], host: Host) -> list[dict]:
@@ -416,11 +457,16 @@ def _website(me: dict | None, curated_value: str | None) -> str | None:
 
 
 def check_curated(curated: dict) -> None:
-    """Rules the snapshot schema cannot check because Instagram notices legitimately carry uk only."""
+    """Rules the snapshot schema cannot check: Instagram notices legitimately carry uk only, hiddenPosts is not published."""
     for notice in curated.get("notices", []):
         missing = [lang for lang in ("uk", "en") if not notice.get("text", {}).get(lang)]
         if missing:
             raise CuratedError(f"curated.json notices[{notice.get('id')}]: text needs {' and '.join(missing)}")
+    for index, entry in enumerate(curated.get("hiddenPosts") or []):
+        try:
+            hidden_post(entry)
+        except ValueError as error:
+            raise CuratedError(f"curated.json hiddenPosts[{index}]: {error}") from None
 
 
 def placeholder_markers(curated: dict) -> list[str]:
@@ -462,7 +508,7 @@ def build_snapshot(
     items = [item for page in media_pages for item in page.get("data", [])]
     team = build_team(curated.get("team", []), items, host)
     coaches = {person["instagram"].lower(): person["id"] for person in team if person.get("instagram")}
-    posts, instagram_notices = build_posts(items, host, today, coaches)
+    posts, instagram_notices = build_posts(visible_items(curated, items, today), host, today, coaches)
     for mismatch in bio_mismatches((me or {}).get("biography"), curated):
         warn(f"{mismatch} (curated.json is published; fix whichever is wrong)")
 
@@ -514,6 +560,7 @@ def build_snapshot(
             "telegram": curated["contacts"]["telegram"],
             "address": dict(curated["contacts"]["address"]),
             "location": dict(curated["contacts"]["location"]),
+            "routeVideoUrl": curated["contacts"].get("routeVideoUrl"),
         },
         "hours": {
             "timeZone": hours["timeZone"],
@@ -524,6 +571,7 @@ def build_snapshot(
         "posts": posts,
         "stories": build_stories((stories_page or {}).get("data", []), now),
         "team": team,
+        "pricesValidFrom": curated.get("pricesValidFrom"),
         "prices": [
             {"id": p["id"], "title": dict(p["title"]), "priceUah": p["priceUah"], "note": _localized(p.get("note"))}
             for p in curated.get("prices", [])

@@ -15,7 +15,8 @@
     "location": {
       "lat": 0.0,
       "lng": 0.0
-    }
+    },
+    "routeVideoUrl": "https://www.instagram.com/reel/FIXTURE_ROUTE/"
   },
   "hours": {
     "timeZone": "Europe/Kyiv",
@@ -107,6 +108,10 @@
       "severity": "info"
     }
   ],
+  "hiddenPosts": [
+    { "post": "https://www.instagram.com/p/FIXTURE0010/?igsh=copied-link-query" },
+    { "post": "FIXTURE0005", "after": "2026-12-27" }
+  ],
   "team": [
     {
       "id": "coach-a",
@@ -189,6 +194,7 @@
       "consent": false
     }
   ],
+  "pricesValidFrom": "2026-11-01",
   "prices": [
     {
       "id": "single-visit",

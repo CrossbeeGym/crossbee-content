@@ -274,9 +274,92 @@ class BuildSnapshotTest(unittest.TestCase):
     def test_shortcode_from_copied_links(self):
         self.assertEqual(transform.shortcode("https://www.instagram.com/p/AbC_1-x/?igsh=xyz"), "AbC_1-x")
         self.assertEqual(transform.shortcode("https://www.instagram.com/reel/AbC/"), "AbC")
+        self.assertEqual(transform.shortcode("https://www.instagram.com/reels/AbC/"), "AbC")
         self.assertEqual(transform.shortcode("https://instagram.com/crossbee/p/AbC"), "AbC")
         self.assertIsNone(transform.shortcode("https://example.com/p/AbC"))
         self.assertIsNone(transform.shortcode(None))
+
+    def test_a_hidden_post_is_gone_with_its_notice_and_its_pictures(self):
+        snapshot = self.build()
+        self.assertNotIn("FIXTURE0010", json.dumps(snapshot))
+        self.assertNotIn("ig-17900000000000010", [n["id"] for n in snapshot["notices"]], "the notice is still running")
+        self.assertNotIn("fixture_0010", " ".join(self.download.requested))
+        self.assertNotIn("hiddenPosts", snapshot)
+        data = curated()
+        data["hiddenPosts"] = []
+        self.assertIn("ig-17900000000000010", [n["id"] for n in self.build(data=data)["notices"]])
+
+    def hidden_ids(self, *entries, pages=None):
+        data = curated()
+        data["hiddenPosts"] = list(entries)
+        with contextlib.redirect_stderr(io.StringIO()) as stderr:
+            snapshot = self.build(data=data, pages=pages)
+        return {p["id"] for p in snapshot["posts"]}, stderr.getvalue()
+
+    def test_after_is_the_last_day_a_post_is_shown(self):
+        for after, shown in (("2026-12-20", False), ("2026-12-21", True), ("2027-01-02", True), (None, False)):
+            ids, warnings = self.hidden_ids({"post": "FIXTURE0004", "after": after})  # NOW is 2026-12-21 in Kyiv
+            self.assertEqual("17900000000000004" in ids, shown, after)
+            self.assertEqual(warnings, "")
+
+    def test_a_hidden_post_does_not_come_back_as_the_newest_of_its_kind(self):
+        ids, _ = self.hidden_ids({"post": "https://www.instagram.com/p/FIXTURE0001/"}, {"post": "FIXTURE0004"})
+        self.assertFalse({"17900000000000001", "17900000000000004"} & ids, "the only WOD and the only schedule")
+
+    def test_older_posts_take_the_place_of_hidden_ones(self):
+        posts = [{"id": f"1800000000000{n:04d}", "caption": "Новина", "media_type": "IMAGE",
+                  "media_url": f"https://scontent.cdninstagram.com/news_{n}.jpg",
+                  "permalink": f"https://www.instagram.com/p/NEWS{n}/", "timestamp": f"2026-11-{n + 1:02d}T08:00:00+0000"}
+                 for n in range(30)] + [load("media-page-2.json")["data"][1]]
+        posts[-1]["timestamp"] = "2026-10-01T08:00:00+0000"
+        ids, _ = self.hidden_ids({"post": "NEWS29"}, pages=[{"data": posts}])
+        self.assertEqual(len(ids), transform.MAX_POSTS)
+        self.assertIn(posts[-1]["id"], ids)
+
+    def test_a_coach_photo_from_a_hidden_post_stays(self):
+        data = curated()
+        data["hiddenPosts"] = [{"post": "FIXTURE0008"}]
+        snapshot = self.build(data=data)
+        self.assertNotIn("17900000000000008", {p["id"] for p in snapshot["posts"]})
+        self.assertEqual(snapshot["team"][1]["photoUrl"], f"images/{STUB_NAME('team-coach-b')}")
+
+    def test_an_unknown_hidden_post_warns_and_builds(self):
+        ids, warnings = self.hidden_ids({"post": "GONE"}, {"post": "FIXTURE0001"})
+        self.assertIn("hiddenPosts GONE: not among the fetched posts", warnings)
+        self.assertNotIn("FIXTURE0001", warnings)
+        self.assertNotIn("17900000000000001", ids)
+        data = curated()
+        data["hiddenPosts"] = [{"post": "GONE"}]
+        with contextlib.redirect_stderr(io.StringIO()) as stderr:
+            self.build(data=data, me=None, pages=[])
+        self.assertEqual(stderr.getvalue(), "", "a curated-only build has no posts to look in")
+
+    def test_a_mistake_in_hidden_posts_stops_the_build(self):
+        for entry, expected in (
+            ("FIXTURE0001", 'needs "post"'),
+            ({"after": "2026-12-01"}, 'needs "post"'),
+            ({"post": "https://example.com/p/ABC"}, "not the link of an Instagram post"),
+            ({"post": "ABC", "after": "01.12.2026"}, "after must be a date like 2027-01-31"),
+            ({"post": "ABC", "after": "2026-02-30"}, "after must be a date like 2027-01-31"),
+            ({"post": "ABC", "until": "2026-12-01"}, 'only "post" and "after" are allowed, not until'),
+        ):
+            data = curated()
+            data["hiddenPosts"] = [{"post": "FIXTURE0010"}, entry]
+            with self.assertRaises(transform.CuratedError) as raised:
+                self.build(data=data)
+            self.assertIn("curated.json hiddenPosts[1]: ", str(raised.exception))
+            self.assertIn(expected, str(raised.exception))
+
+    def test_price_date_and_route_video_are_published_or_null(self):
+        snapshot = self.build()
+        self.assertEqual(snapshot["pricesValidFrom"], "2026-11-01")
+        self.assertEqual(snapshot["contacts"]["routeVideoUrl"], "https://www.instagram.com/reel/FIXTURE_ROUTE/")
+        data = curated()
+        del data["pricesValidFrom"], data["contacts"]["routeVideoUrl"], data["hiddenPosts"]
+        snapshot = self.build(data=data)
+        self.assertIsNone(snapshot["pricesValidFrom"])
+        self.assertIsNone(snapshot["contacts"]["routeVideoUrl"])
+        self.assertEqual(schema.validate(snapshot, SCHEMA), [])
 
     def test_club_from_instagram_profile(self):
         club = self.build()["club"]
