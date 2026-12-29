@@ -26,9 +26,7 @@ concurrency:
 jobs:
   build:
     if: vars.CONTENT_ENABLED == 'true'
-    # macOS for `sips`, the only image resizer on a hosted runner without an install. Free in a public repository;
-    # in a private one a macOS minute costs ten Linux minutes, so enable the job only after the repo is public.
-    runs-on: macos-15
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -38,6 +36,13 @@ jobs:
       # Tests read fixtures only (fixtures/curated.json), so the owner's edits to curated.json never fail them.
       - name: Tests
         run: python3 -m unittest discover -s tests -t .
+
+      # Scales pictures to 1080 px; the runner image has no resizer of its own. Without it pictures go out in full size,
+      # so a failed install must not stop publishing.
+      - name: Install ImageMagick
+        continue-on-error: true
+        timeout-minutes: 3
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends imagemagick
 
       # Raw responses go to RUNNER_TEMP, outside the uploaded site: their paging links contain the token.
       # A failed fetch fails the run, so the last good snapshot stays online (no curated-only overwrite).

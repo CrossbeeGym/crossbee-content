@@ -57,22 +57,30 @@ def _run(command: list) -> None:
     subprocess.run(command, check=True, capture_output=True, timeout=TIMEOUT_SECONDS)
 
 
+def _resize_command(tool: str, max_width: int, source: Path, target: Path) -> list:
+    if Path(tool).name == "sips":
+        return [tool, "--resampleWidth", str(max_width), "-s", "format", "jpeg", str(source), "--out", str(target)]
+    # mogrify, never `convert`: on Windows that name is a disk tool. It writes <-path>/<source stem>.jpg.
+    return [tool, "-resize", f"{max_width}x", "-format", "jpg", "-path", str(target.parent), str(source)]
+
+
 def resize(data: bytes, max_width: int = MAX_WIDTH, run: Runner = _run, tool: str | None = None) -> bytes:
-    """Scales an image down to max_width with macOS `sips` (the standard library cannot decode JPEG). Without sips, or
-    when it fails, the original bytes are kept: a too-large image is still a correct image
-    (the app decodes it smaller). The publishing job runs on macOS for this reason."""
+    """Scales an image down to max_width with macOS `sips` or ImageMagick's `mogrify` (the standard library cannot
+    decode JPEG). Without a tool, or when it fails, the original bytes are kept: a too-large image is still a correct
+    image (the app decodes it smaller)."""
     width, _ = image_size(data)
     if width is None or width <= max_width:
         return data
-    tool = tool or shutil.which("sips")
+    tool = tool or shutil.which("sips") or shutil.which("mogrify")
     if not tool:
-        warn(f"image {width} px wide kept as is: sips not found")
+        warn(f"image {width} px wide kept as is: neither sips nor mogrify found")
         return data
     with tempfile.TemporaryDirectory() as tmp:
-        source, target = Path(tmp) / f"in.{extension(data)}", Path(tmp) / "out.jpg"
+        source, target = Path(tmp) / f"image.{extension(data)}", Path(tmp) / "out" / "image.jpg"
         source.write_bytes(data)
+        target.parent.mkdir()
         try:
-            run([tool, "--resampleWidth", str(max_width), "-s", "format", "jpeg", str(source), "--out", str(target)])
+            run(_resize_command(tool, max_width, source, target))
             return target.read_bytes()
         except (OSError, subprocess.SubprocessError) as error:
             warn(f"image {width} px wide kept as is: {type(error).__name__}")

@@ -133,8 +133,8 @@ Renewing: generate a new token with the same settings, replace `SECRETS_PAT`, de
    `https://crossbeegym.github.io/crossbee-content/v1/snapshot.json`.
 4. Actions → **token-health** → Run workflow, and check it is green.
 
-Switch it on only after the repository is public: the build job runs on macOS, whose `sips` scales pictures to 1080 px (the
-site is 11 MB instead of 21), and macOS minutes are free only in public repositories.
+The build job installs ImageMagick to scale pictures to 1080 px (about half the size of the site). If the install fails,
+the run still publishes, with full-size pictures and a warning in the log.
 
 To pause publishing, set `CONTENT_ENABLED` to `false`. Do not disable the content workflow in the Actions tab: the
 weekly job re-enables it (that is how it survives GitHub's 60-day pause of scheduled workflows).
@@ -255,8 +255,8 @@ make serve-dev
 `make dev-content` runs `python3 -m pipeline.build dev`: it reads the token from `instagram.token` in
 `../crossbee-pass/local.properties` (`--local-properties` for another file; the token is never printed), fetches the
 profile, the newest ~100 posts and the live stories (GET only), merges them with `fixtures/curated.json` (fake hours,
-team and prices; `--curated` for another file), copies the images, scales any wider than 1080 px down with macOS
-`sips`, validates the result against the schema and writes `build/dev-content/v1/snapshot.json` + `v1/images/`.
+team and prices; `--curated` for another file), copies the images, scales any wider than 1080 px down (macOS `sips`
+or ImageMagick), validates the result against the schema and writes `build/dev-content/v1/snapshot.json` + `v1/images/`.
 Every run starts from an empty `v1/`. `make serve-dev` serves that folder on `127.0.0.1:8000` (Ctrl-C stops it).
 
 In the app's debug build: Home → debug tools → **Content source: Local dev server**. The Android emulator loads

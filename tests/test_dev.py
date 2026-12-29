@@ -120,11 +120,23 @@ class ResizeTest(unittest.TestCase):
         self.assertEqual(images.image_size(resized), (1080, 1350))
         self.assertEqual(calls[0][:3], ["sips", "--resampleWidth", "1080"])
 
-    def test_without_sips_or_when_it_fails_the_original_is_kept(self):
+    def test_mogrify_writes_the_scaled_jpeg_where_it_is_read_from(self):
+        calls = []
+
+        def fake_mogrify(command):
+            calls.append(command)
+            folder, source = Path(command[command.index("-path") + 1]), Path(command[-1])
+            (folder / f"{source.stem}.jpg").write_bytes(fake_jpeg(1080, 1350))
+
+        resized = images.resize(fake_jpeg(1440, 1800), run=fake_mogrify, tool="/usr/bin/mogrify")
+        self.assertEqual(images.image_size(resized), (1080, 1350))
+        self.assertEqual(calls[0][:5], ["/usr/bin/mogrify", "-resize", "1080x", "-format", "jpg"])
+
+    def test_without_a_tool_or_when_it_fails_the_original_is_kept(self):
         wide = fake_jpeg(1440, 1800)
         with mock.patch("shutil.which", return_value=None), contextlib.redirect_stderr(io.StringIO()) as stderr:
             self.assertIs(images.resize(wide), wide)
-        self.assertIn("sips not found", stderr.getvalue())
+        self.assertIn("neither sips nor mogrify found", stderr.getvalue())
 
         def failing(command):
             raise OSError("boom")
