@@ -10,7 +10,7 @@ on:
     - cron: "23 5,11,17 * * *"
   push:
     branches: [main]
-    paths: [curated.json, "pipeline/**", "schema/**", ".github/workflows/content.yml"]
+    paths: [curated.json, "pages/**", "pipeline/**", "schema/**", ".github/workflows/content.yml"]
   workflow_dispatch:
     inputs:
       instagram:

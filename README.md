@@ -5,6 +5,7 @@ Public content for the **Crossbee Club** app. A scheduled GitHub Actions workflo
 
 ```
 https://crossbeegym.github.io/crossbee-content/v1/snapshot.json   (+ v1/images/…)
+https://crossbeegym.github.io/crossbee-content/privacy/           (the app's privacy policy)
 ```
 
 The app downloads that file (one GET, no identifiers, ETag cache) and falls back to a copy bundled in the app.
@@ -18,12 +19,13 @@ caches images by URL, so a changed picture must get a new name.
 | Path | What |
 | --- | --- |
 | `curated.json` | Contacts, hours, exceptions, notices, team, prices, rules (edit this) |
+| `pages/` | Web pages published as they are. `privacy/index.html` is the app's privacy policy, Ukrainian and English: the app and the store listings link to its address, so never move it. Change both languages, the date, and the app repository's `docs/store/store-forms.md` together |
 | `pipeline/` | Python 3.9+ standard library only: `graph.py` (Instagram calls), `transform.py` (merge), `images.py` (re-hosting), `schema.py` (JSON Schema subset), `build.py` (command line) |
 | `fixtures/` | Instagram Graph API responses in the shapes of a real probe (2026-12-21) with invented content, and a test copy of `curated.json` (all fake data) |
 | `tests/` | `unittest` tests on the fixtures only (never on the live `curated.json`) |
 | `Makefile` | `make test`, `make dev-content`, `make serve-dev` (local dev snapshot, see "Real posts in a debug build") |
 | `build/` | Git-ignored output of `make dev-content` |
-| `.github/workflows/content.yml` | Three times a day, and on every change of `curated.json`: fetch → build → validate → deploy to Pages. To publish sooner: Actions → **content** → Run workflow |
+| `.github/workflows/content.yml` | Three times a day, and on every change of `curated.json` or `pages/`: fetch → build → validate → deploy to Pages. To publish sooner: Actions → **content** → Run workflow |
 | `.github/workflows/token-health.yml` | Weekly: check the Instagram token (red run + issue when broken), refresh it only if it expires, keep the schedules enabled |
 
 ## Owner setup (once)

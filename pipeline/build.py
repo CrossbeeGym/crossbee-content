@@ -15,6 +15,7 @@ from pipeline import graph, images, schema, transform
 
 ROOT = Path(__file__).resolve().parent.parent
 SCHEMA = ROOT / "schema" / "snapshot-v1.schema.json"
+PAGES = ROOT / "pages"
 DEV_OUT = ROOT / "build" / "dev-content"
 APP_LOCAL_PROPERTIES = ROOT.parent / "crossbee-pass" / "local.properties"
 # Fail the weekly health check this long before an expiring token dies (refresh, or regenerate by hand).
@@ -97,6 +98,7 @@ def cmd_build(args) -> None:
     if errors:
         sys.exit("snapshot is invalid:\n  " + "\n  ".join(errors))
     _write_json(version_dir / "snapshot.json", snapshot)
+    shutil.copytree(PAGES, args.out, dirs_exist_ok=True)
     print(f"{version_dir / 'snapshot.json'}: source={snapshot['source']}, {len(snapshot['posts'])} posts, "
           f"{len(snapshot['notices'])} notices, {len(snapshot['stories'])} stories, {len(snapshot['team'])} team")
 
@@ -222,7 +224,7 @@ def main(argv: list[str] | None = None) -> None:
     fetch.add_argument("--out", default="raw")
     fetch.set_defaults(run=cmd_fetch)
 
-    build = commands.add_parser("build", help="curated.json (+ raw responses) → <out>/v1/snapshot.json + images")
+    build = commands.add_parser("build", help="curated.json (+ raw responses) → <out>/v1/snapshot.json + images, plus pages/ as it is")
     build.add_argument("--curated", default="curated.json")
     build.add_argument("--raw", help="directory with profile.json, media*.json, stories.json; omit for curated only")
     build.add_argument("--out", default="site")

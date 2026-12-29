@@ -49,6 +49,14 @@ class BuildCommandTest(unittest.TestCase):
         snapshot = json.loads((self.out / "v1" / "snapshot.json").read_text(encoding="utf-8"))
         self.assertEqual(snapshot["source"], "curated")
 
+    def test_the_privacy_policy_goes_out_with_every_build(self):
+        run("build", "--curated", self.write_curated(without_placeholders(curated())), "--out", str(self.out), "--now", NOW)
+        page = (self.out / "privacy" / "index.html").read_text(encoding="utf-8")
+        for language in ("uk", "en"):
+            self.assertIn(f'<section id="{language}" lang="{language}">', page)
+        for loaded in ("<script", "<img", "<link", "<iframe", "@import", "url("):
+            self.assertNotIn(loaded, page, "the page that promises no tracking must load nothing from elsewhere")
+
     def test_placeholders_block_a_published_build_but_not_a_fixture_build(self):
         with self.assertRaises(SystemExit) as raised, contextlib.redirect_stdout(io.StringIO()):
             build.main(["build", "--curated", FIXTURE_CURATED, "--out", str(self.out), "--now", NOW])
