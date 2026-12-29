@@ -7,8 +7,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from pipeline import build, graph, transform
-from tests.support import FIXTURES, curated, without_placeholders
+from pipeline import build, graph, images, transform
+from tests.support import FIXTURES, curated, fake_jpeg, without_placeholders
 
 FIXTURE_CURATED = str(FIXTURES / "curated.json")
 NOW = "2026-12-21T10:00:00Z"
@@ -43,6 +43,15 @@ class BuildCommandTest(unittest.TestCase):
         self.assertEqual(len(snapshot["stories"]), 3, "the fourth fixture story is older than 24 hours")
         self.assertNotIn(b"\r\n", snapshot_path.read_bytes())
         self.assertIn("valid against", run("validate", str(snapshot_path)))
+
+    def test_a_published_build_scales_the_pictures(self):
+        with mock.patch.object(images, "download", side_effect=lambda url: fake_jpeg(1440, 1800)), \
+                mock.patch.object(images, "resize", side_effect=lambda data: fake_jpeg(1080, 1350)):
+            run("build", "--curated", self.write_curated(without_placeholders(curated())), "--raw", str(FIXTURES),
+                "--out", str(self.out), "--now", NOW)
+        snapshot = json.loads((self.out / "v1" / "snapshot.json").read_text(encoding="utf-8"))
+        self.assertEqual(snapshot["source"], "instagram")
+        self.assertEqual({media["width"] for post in snapshot["posts"] for media in post["media"]}, {1080})
 
     def test_without_raw_responses_the_snapshot_is_curated_only(self):
         run("build", "--curated", self.write_curated(without_placeholders(curated())), "--out", str(self.out), "--now", NOW)

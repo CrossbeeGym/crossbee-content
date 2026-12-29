@@ -136,7 +136,8 @@ Renewing: generate a new token with the same settings, replace `SECRETS_PAT`, de
 4. Actions → **token-health** → Run workflow, and check it is green.
 
 The build job installs ImageMagick to scale pictures to 1080 px (about half the size of the site). If the install fails,
-the run still publishes, with full-size pictures and a warning in the log.
+the run still publishes, with full-size pictures and a warning in the log. Their file names differ from the scaled ones,
+so phones download them again.
 
 To pause publishing, set `CONTENT_ENABLED` to `false`. Do not disable the content workflow in the Actions tab: the
 weekly job re-enables it (that is how it survives GitHub's 60-day pause of scheduled workflows).

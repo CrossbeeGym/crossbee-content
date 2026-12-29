@@ -40,11 +40,14 @@ jobs:
         run: python3 -m unittest discover -s tests -t .
 
       # Scales pictures to 1080 px; the runner image has no resizer of its own. Without it pictures go out in full size,
-      # so a failed install must not stop publishing.
+      # so a failed install must not stop publishing. The second try makes that rare: full-size pictures also get other file
+      # names (the name holds a hash of the content), so every phone downloads them again, and once more after the next run.
       - name: Install ImageMagick
         continue-on-error: true
         timeout-minutes: 3
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends imagemagick
+        run: |
+          install() { sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends imagemagick; }
+          install || { sleep 15; install; }
 
       # Raw responses go to RUNNER_TEMP, outside the uploaded site: their paging links contain the token.
       # A failed fetch fails the run, so the last good snapshot stays online (no curated-only overwrite).
