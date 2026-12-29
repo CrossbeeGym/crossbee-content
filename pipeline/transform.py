@@ -12,9 +12,21 @@ KYIV = "Europe/Kyiv"
 MAX_POSTS = 30
 NOTICE_MAX_CHARS = 200
 NOTICE_SEVERITY_FROM_INSTAGRAM = "warning"
-KIND_PRIORITY = ("wod", "schedule", "event")
+KIND_PRIORITY = ("wod", "schedule", "event", "achievement")
 
-TAG = re.compile(r"#crossbee_(notice|wod|schedule|event)(?![\w])", re.IGNORECASE)
+TAG = re.compile(r"#crossbee_(notice|wod|schedule|event|achievement)(?![\w])", re.IGNORECASE)
+# The club congratulates its athletes in almost every second post and never tags them, so an untagged caption is an
+# achievement when it both praises and names a competition or a result. One alone is not enough: "вітаємо" also greets,
+# "місце" is also "a place" (only "2 місце" or "перше місце" counts). Birthdays and invitations are out whatever they name.
+PRAISE = re.compile(r"\b(?:вітаємо|вітання|пишаємо(?:ся|сь))\b", re.IGNORECASE)
+RESULT = re.compile(
+    r"[🥇🥈🥉🏆🏅]"
+    r"|\b(?:\d+(?:\s*[-–—]\s*(?:е|ше|ге|тє|те))?|[IІ]{1,3}|перше|друге|третє|першим|другим|третім)\s*[-–—]?\s*місце(?:м)?\b"
+    r"|\b(?:чемпіонат|змаган|турнір|марафон|забіг|трейл|рекорд|норматив|перегон)\w*"
+    r"|\b(?:кубок|кубк[уаио]\w*|гонок|гон(?:к[аиуо]|ц[іи])\w*)\b|\b\d{2,}\s*(?:км|кілометр\w*)\b",
+    re.IGNORECASE,
+)
+NOT_A_RESULT = re.compile(r"\bзапрош\w*|\bреєстрац\w*|\bдн(?:ем|я)\s+народження\b", re.IGNORECASE)
 # The one fixed form: [31.12–02.01] or [31.12] (en dash; a hyphen or em dash is accepted too).
 MARKER = re.compile(r"\[\s*(\d{1,2})\.(\d{1,2})\s*(?:[-–—]\s*(\d{1,2})\.(\d{1,2})\s*)?\]")
 # Instagram handles: ASCII letters, digits, "_" and "."; up to 30, never ending with "." (so a sentence dot or "…" after
@@ -123,6 +135,10 @@ def notice_text(cleaned: str | None) -> str | None:
     return first or None
 
 
+def _is_achievement(caption: str) -> bool:
+    return bool(PRAISE.search(caption) and RESULT.search(caption) and not NOT_A_RESULT.search(caption))
+
+
 def classify(caption: str | None, published: datetime.date):
     """Returns (kind, marker or None). A #crossbee_notice post without a valid date marker is not a notice."""
     tags = {m.group(1).lower() for m in TAG.finditer(caption or "")}
@@ -133,6 +149,8 @@ def classify(caption: str | None, published: datetime.date):
     for kind in KIND_PRIORITY:
         if kind in tags:
             return kind, None
+    if caption and not tags and _is_achievement(caption):
+        return "achievement", None
     return "news", None
 
 

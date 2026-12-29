@@ -59,8 +59,39 @@ class ClassifyTest(unittest.TestCase):
         self.assertEqual(self.kind("AMRAP #crossbee_wod"), "wod")
         self.assertEqual(self.kind("January #crossbee_schedule"), "schedule")
         self.assertEqual(self.kind("Party #crossbee_event"), "event")
+        self.assertEqual(self.kind("Our team #crossbee_achievement"), "achievement")
         self.assertEqual(self.kind("Hello #crossfit"), "news")
         self.assertEqual(self.kind(None), "news")
+
+    def test_congratulations_on_a_result_are_an_achievement(self):
+        for caption in (
+            "Вітаємо @athlete_a з чудовими результатами! 2 місце у жимі",
+            "Щиро вітаємо @athlete_a з участю у «Дикій гонці»🔥",
+            "Марафон у горах.\nПишаємося вашою витривалістю!",
+            "Ну що, 100 км позаду. ВІТАЄМО!",
+            "Пишаємось таким досягненням 🥇",
+            "Вітаємо! 1-ше місце в абсолюті",
+            "Вітаємо @athlete_a, перше місце!",
+            "Вітаємо з ІІ місцем",
+            "Пишаємося: 🏅 у скарбничку",
+        ):
+            self.assertEqual(self.kind(caption), "achievement", caption)
+
+    def test_praise_or_a_competition_alone_is_news(self):
+        for caption in (
+            "Вітаємо з Днем народження! Це місце стало для нас домом",
+            "Запрошуємо на забіг 20 червня о 9:00",
+            "З 4 травня нові ціни",
+            "Вітаємо! Запрошуємо всіх на змагання 20 червня",
+            "Вітаємо нових учасників клубу! Ми за 2 км від центру",
+            "Вітаємо з Днем народження! Нехай буде більше рекордів",
+            "Вітаємо! Залишилось 2 місця в групі",
+        ):
+            self.assertEqual(self.kind(caption), "news", caption)
+
+    def test_a_tag_wins_over_the_recognised_achievement(self):
+        self.assertEqual(self.kind("Вітаємо, 1 місце! #crossbee_event"), "event")
+        self.assertEqual(self.kind("Вітаємо, 1 місце! #crossbee_notice"), "news")
 
     def test_case_insensitive_and_whole_tag_only(self):
         self.assertEqual(self.kind("#CrossBee_WOD"), "wod")

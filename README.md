@@ -171,9 +171,11 @@ One tag per post, anywhere in the caption, any letter case. Tags are removed fro
 | `#crossbee_wod` | **Today's WOD** card on Home | The newest `#crossbee_wod` post is today's WOD |
 | `#crossbee_schedule` | **Schedule** in Club | The newest `#crossbee_schedule` image is the current schedule |
 | `#crossbee_event` | Event post | "Add to calendar" comes later |
+| `#crossbee_achievement` | News, and the **Achievements** filter in Club | Rarely needed: a caption that congratulates (вітаємо, пишаємося) and names a competition or a result (1 місце, 🥇, чемпіонат, марафон, 52 км) is recognised without it; birthdays and invitations are not |
 | (none) | News | Latest 3 on Home, all in Club |
 
-If a post has several tags, the order is: notice (with valid dates) → wod → schedule → event. Other hashtags
+If a post has several tags, the order is: notice (with valid dates) → wod → schedule → event →
+achievement; any tag wins over a recognised achievement. Other hashtags
 (`#crossfit`, …) are fine and stay in the caption. A schedule change posted **without** `#crossbee_notice` and a date
 marker is only a news post: the app cannot tell it from any other post.
 
