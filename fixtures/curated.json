@@ -1,5 +1,6 @@
 {
   "$comment": "Test fixture (fake data): tests and docs/content/sample-snapshot.json are built from this file, never from the live curated.json.",
+  "factsCheckedOn": "2026-12-16",
   "club": {
     "name": "Crossbee",
     "instagram": "crossbee_placeholder",

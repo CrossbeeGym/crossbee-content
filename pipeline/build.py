@@ -1,4 +1,4 @@
-"""Command line: fetch | build | dev | validate | check-token | refresh-token. Run from the repository root:
+"""Command line: fetch | build | facts | dev | validate | check-token | refresh-token. Run from the repository root:
 python3 -m pipeline.build …"""
 from __future__ import annotations
 
@@ -11,7 +11,8 @@ import shutil
 import sys
 from pathlib import Path
 
-from pipeline import graph, images, schema, transform
+from pipeline import facts, graph, images, schema, transform
+from pipeline.report import set_output, warn
 
 ROOT = Path(__file__).resolve().parent.parent
 SCHEMA = ROOT / "schema" / "snapshot-v1.schema.json"
@@ -101,6 +102,32 @@ def cmd_build(args) -> None:
     shutil.copytree(PAGES, args.out, dirs_exist_ok=True)
     print(f"{version_dir / 'snapshot.json'}: source={snapshot['source']}, {len(snapshot['posts'])} posts, "
           f"{len(snapshot['notices'])} notices, {len(snapshot['stories'])} stories, {len(snapshot['team'])} team")
+
+
+def cmd_facts(args) -> None:
+    """Looks for posts that may have made curated.json out of date. Never an error exit for a wrong date: this only raises
+    an alarm, and publishing does not depend on it. On GitHub the result goes to the job that keeps the issue."""
+    value = json.loads(Path(args.curated).read_text(encoding="utf-8")).get("factsCheckedOn")
+    today = transform.kyiv_date(datetime.datetime.now(datetime.timezone.utc))
+    checked_on = transform.iso_date(value)
+    if value is None:
+        print("factsCheckedOn is not set: posts are not compared with curated.json")
+        return
+    if checked_on is None or checked_on > today:
+        warn(f"factsCheckedOn {value!r} is not a past date like 2026-12-30: new posts about hours and prices are not looked for")
+        return
+    raw = Path(args.raw)
+    if not (raw / "profile.json").exists():
+        print("no Instagram responses: nothing to compare with curated.json")
+        return
+    _, pages, _ = read_raw(raw)
+    posts = facts.pending([item for page in pages for item in page.get("data", [])], checked_on)
+    print(f"posts about hours or prices newer than {checked_on}: {len(posts)}")
+    for post in posts:
+        print(post.line())
+    set_output("checked", "true")
+    set_output("posts", "\n".join(post.line() for post in posts))
+    set_output("body", facts.issue_body(posts, checked_on) if posts else "")
 
 
 def read_property(path: Path, key: str) -> str:
@@ -232,6 +259,11 @@ def main(argv: list[str] | None = None) -> None:
     build.add_argument("--source", choices=["fixture", "curated", "instagram"])
     build.add_argument("--placeholder-images", action="store_true", help="generate PNGs instead of downloading")
     build.set_defaults(run=cmd_build)
+
+    alarm = commands.add_parser("facts", help="list new posts about hours or prices (curated.json: factsCheckedOn)")
+    alarm.add_argument("--curated", default="curated.json")
+    alarm.add_argument("--raw", default="raw", help="directory written by fetch")
+    alarm.set_defaults(run=cmd_facts)
 
     dev = commands.add_parser("dev", help="local test snapshot: real Instagram posts + fixture curated.json → build/dev-content")
     dev.add_argument("--local-properties", default=str(APP_LOCAL_PROPERTIES), help="file with the token (git-ignored)")

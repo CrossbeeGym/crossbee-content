@@ -355,11 +355,15 @@ class BuildSnapshotTest(unittest.TestCase):
         self.assertEqual(snapshot["pricesValidFrom"], "2026-11-01")
         self.assertEqual(snapshot["contacts"]["routeVideoUrl"], "https://www.instagram.com/reel/FIXTURE_ROUTE/")
         data = curated()
-        del data["pricesValidFrom"], data["contacts"]["routeVideoUrl"], data["hiddenPosts"]
+        del data["pricesValidFrom"], data["contacts"]["routeVideoUrl"], data["hiddenPosts"], data["factsCheckedOn"]
         snapshot = self.build(data=data)
         self.assertIsNone(snapshot["pricesValidFrom"])
         self.assertIsNone(snapshot["contacts"]["routeVideoUrl"])
         self.assertEqual(schema.validate(snapshot, SCHEMA), [])
+
+    def test_the_date_of_the_last_comparison_is_not_published(self):
+        self.assertIn("factsCheckedOn", curated())
+        self.assertNotIn("factsCheckedOn", json.dumps(self.build()))
 
     def test_club_from_instagram_profile(self):
         club = self.build()["club"]

@@ -1,4 +1,5 @@
-"""Warnings that show up in the GitHub Actions run summary (::warning::) and as plain lines locally."""
+"""What a GitHub Actions run shows or passes on: warnings (::warning:: in the run summary, plain lines locally) and step
+outputs."""
 from __future__ import annotations
 
 import os
@@ -10,3 +11,11 @@ def warn(message: str) -> None:
         print(f"::warning::{message}", flush=True)
     else:
         print(f"warning: {message}", file=sys.stderr, flush=True)
+
+
+def set_output(name: str, value: str) -> None:
+    """A step output that later jobs can read; nothing happens outside GitHub Actions."""
+    path = os.environ.get("GITHUB_OUTPUT")
+    if path:
+        with open(path, "a", encoding="utf-8", newline="\n") as file:
+            file.write(f"{name}<<END_OF_{name}\n{value}\nEND_OF_{name}\n")

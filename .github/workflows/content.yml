@@ -30,6 +30,10 @@ jobs:
     if: vars.CONTENT_ENABLED == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    outputs:
+      facts_checked: ${{ steps.facts.outputs.checked }}
+      facts_posts: ${{ steps.facts.outputs.posts }}
+      facts_body: ${{ steps.facts.outputs.body }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -71,6 +75,12 @@ jobs:
       - name: Build and validate the snapshot
         run: python3 -m pipeline.build build --curated curated.json --raw "$RUNNER_TEMP/raw" --out site
 
+      # Only looks and passes the result on to the job facts-alarm. An alarm must never stop publishing.
+      - name: Look for new posts about hours or prices
+        id: facts
+        continue-on-error: true
+        run: python3 -m pipeline.build facts --curated curated.json --raw "$RUNNER_TEMP/raw"
+
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: site
@@ -89,3 +99,47 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  # One open issue while posts newer than factsCheckedOn (curated.json) talk about hours or prices (README, "factsCheckedOn").
+  # Beside deploy, not before it, so a failure here cannot stop publishing. It has the only write permission it needs, and
+  # no checkout. Skipped when the posts were not read (no token, or Instagram unticked): then an open issue stays as it is.
+  facts-alarm:
+    needs: build
+    if: needs.build.outputs.facts_checked == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      # The issue text lists the posts, so it also remembers which ones were reported: a comment goes out only for a post
+      # that is not in it yet. The repository is public, so only an issue opened by this workflow's own account counts.
+      - name: Open, update or close the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_TITLE: "New posts about hours or prices: check curated.json"
+          POSTS: ${{ needs.build.outputs.facts_posts }}
+          BODY: ${{ needs.build.outputs.facts_body }}
+        run: |
+          number=$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" --jq "[.[] | select(.title == \"$ISSUE_TITLE\")][0].number // empty")
+          if [ -z "$POSTS" ]; then
+            if [ -n "$number" ]; then
+              gh issue close "$number" --repo "$GITHUB_REPOSITORY" --comment "Nothing left to compare: no post about hours or prices is newer than \`factsCheckedOn\`."
+            fi
+          elif [ -z "$number" ]; then
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$ISSUE_TITLE" --body "$BODY"
+          else
+            listed=$(gh api "repos/$GITHUB_REPOSITORY/issues/$number" --jq .body)
+            joined=""
+            while IFS= read -r post; do
+              case "$listed" in
+                *"${post##* }"*) ;;
+                *) joined="$joined$post"$'\n' ;;
+              esac
+            done <<< "$POSTS"
+            if [ -n "$joined" ]; then
+              gh issue comment "$number" --repo "$GITHUB_REPOSITORY" --body "Also compare:"$'\n\n'"$joined"
+            fi
+            if [ "$listed" != "$BODY" ]; then
+              gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/$number" -f body="$BODY" --silent
+            fi
+          fi

@@ -20,12 +20,12 @@ caches images by URL, so a changed picture must get a new name.
 | --- | --- |
 | `curated.json` | Contacts, hours, exceptions, notices, hidden posts, team, prices, rules (edit this) |
 | `pages/` | Web pages published as they are. `privacy/index.html` is the app's privacy policy, Ukrainian and English: the app and the store listings link to its address, so never move it. Change both languages, the date, and the app repository's `docs/store/store-forms.md` together |
-| `pipeline/` | Python 3.9+ standard library only: `graph.py` (Instagram calls), `transform.py` (merge), `images.py` (re-hosting), `schema.py` (JSON Schema subset), `build.py` (command line) |
+| `pipeline/` | Python 3.9+ standard library only: `graph.py` (Instagram calls), `transform.py` (merge), `images.py` (re-hosting), `facts.py` (alarm for old hours and prices), `schema.py` (JSON Schema subset), `build.py` (command line) |
 | `fixtures/` | Instagram Graph API responses in the shapes of a real probe (2026-12-21) with invented content, and a test copy of `curated.json` (all fake data) |
 | `tests/` | `unittest` tests on the fixtures only (never on the live `curated.json`) |
 | `Makefile` | `make test`, `make dev-content`, `make serve-dev` (local dev snapshot, see "Real posts in a debug build") |
 | `build/` | Git-ignored output of `make dev-content` |
-| `.github/workflows/content.yml` | Three times a day, and on every change of `curated.json` or `pages/`: fetch → build → validate → deploy to Pages. To publish sooner: Actions → **content** → Run workflow |
+| `.github/workflows/content.yml` | Three times a day, and on every change of `curated.json` or `pages/`: fetch → build → validate → deploy to Pages. Also keeps one issue open while new posts about hours or prices wait to be compared (see `factsCheckedOn`). To publish sooner: Actions → **content** → Run workflow |
 | `.github/workflows/token-health.yml` | Weekly: check the Instagram token (red run + issue when broken), refresh it only if it expires, keep the schedules enabled |
 
 ## Owner setup (once)
@@ -159,6 +159,8 @@ stays broken); it closes the issue by itself once the check is green again.
 | content fails at "Build and validate" | A mistake in `curated.json` (the message names the field), or a placeholder left | Fix the field; the push runs the workflow again |
 | Run summary warns "photoPost is not among the fetched posts" | The coach's photo post is older than the newest ~100 posts | Use a newer post of that person |
 | Run summary warns "hiddenPosts …: not among the fetched posts" | The post is older than the newest ~100 posts or was deleted (then remove the entry), or the short code has a typing mistake (then the post is still in the app) | Check the entry in `curated.json` |
+| The issue "New posts about hours or prices: check curated.json" is open | The club posted about hours or prices after `factsCheckedOn` | Compare, correct `curated.json`, raise `factsCheckedOn` (see "Editing `curated.json`"); the next run closes the issue |
+| The job **facts-alarm** is red | GitHub refused to open or close that issue | The snapshot is published all the same; the next run tries again |
 | Run summary warns "the Instagram bio says …" or "the phone in the Instagram bio differs" | The Instagram bio and `curated.json` disagree (hours or reception phone) | Fix whichever is wrong; the app always shows `curated.json` |
 | GitHub email "scheduled workflows will be disabled" | 60 days without repository activity | Any commit (e.g. a `curated.json` edit) resets it |
 
@@ -246,6 +248,12 @@ first, so older ones take their place.
   hours or the phone.
 - `prices`: `priceUah` is a whole number of hryvnias; `note` is a text map or `null`.
 - `pricesValidFrom`: the first day of the price list (`YYYY-MM-DD`), or `null`. Change it together with `prices`.
+- `factsCheckedOn`: the day (`YYYY-MM-DD`) when somebody last compared the hours, holidays and prices here with the
+  club's posts. Not published. While a newer post talks about hours or prices, the content workflow keeps **one** issue
+  open, "New posts about hours or prices: check curated.json", with the links; a further post adds a comment. Compare
+  (the numbers are often only in the picture), correct what differs, and set `factsCheckedOn` to the date of the newest
+  listed post or later: the next run closes the issue. Posts of that day count as compared. The workflow reads captions
+  only, so a post that says nothing about hours or prices in its text is not noticed.
 
 Check locally before pushing (refuses while placeholders are left):
 
@@ -262,6 +270,7 @@ python3 -m pipeline.build build --curated fixtures/curated.json --raw fixtures -
 python3 -m pipeline.build validate path/to/snapshot.json         # schema + semantic checks
 python3 -m pipeline.build fetch --out raw                        # real responses, needs IG_ACCESS_TOKEN and IG_USER_ID
 python3 -m pipeline.build dev --ig-user-id <id>                  # local dev snapshot into build/dev-content (make dev-content)
+python3 -m pipeline.build facts --raw raw                        # new posts about hours or prices (factsCheckedOn)
 python3 -m pipeline.build check-token                            # the weekly health check, locally
 ```
 
