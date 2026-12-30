@@ -167,6 +167,7 @@ class ClassifyTest(unittest.TestCase):
         self.assertEqual(transform.clean_caption(caption, (0, 13)), "Свята\n\nДеталі")
         self.assertEqual(transform.clean_caption("[1.1] keeps brackets #crossbee_wod"), "[1.1] keeps brackets")
         self.assertIsNone(transform.clean_caption("#crossbee_wod"))
+        self.assertEqual(transform.clean_caption("Готово.\ufffdДалі \ufffd тест"), "Готово. Далі тест")
 
     def test_notice_text_is_first_paragraph_and_capped(self):
         self.assertEqual(transform.notice_text("Line one\nline two\n\nSecond paragraph"), "Line one line two")

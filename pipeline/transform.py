@@ -167,7 +167,8 @@ def clean_caption(caption: str | None, marker_span: tuple[int, int] | None = Non
     if not caption:
         return None
     text = caption[: marker_span[0]] + caption[marker_span[1]:] if marker_span else caption
-    text = TAG.sub("", text)
+    # U+FFFD stands where Instagram itself lost a character: it draws as a black "?" and says nothing.
+    text = TAG.sub("", text).replace("\ufffd", " ")
     lines = [re.sub(r"[ \t]{2,}", " ", line).strip() for line in text.splitlines()]
     text = re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
     return text or None
