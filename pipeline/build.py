@@ -107,12 +107,14 @@ def cmd_build(args) -> None:
 def cmd_facts(args) -> None:
     """Looks for posts that may have made curated.json out of date. Never an error exit for a wrong date: this only raises
     an alarm, and publishing does not depend on it. On GitHub the result goes to the job that keeps the issue."""
-    value = json.loads(Path(args.curated).read_text(encoding="utf-8")).get("factsCheckedOn")
+    data = json.loads(Path(args.curated).read_text(encoding="utf-8"))
+    value = data.get("factsCheckedOn")
     checked = facts.checked_until(value)
     if value is None:
         print("factsCheckedOn is not set: posts are not compared with curated.json")
         return
-    if checked is None or checked > datetime.datetime.now(datetime.timezone.utc):
+    now = datetime.datetime.now(datetime.timezone.utc)
+    if checked is None or checked > now:
         warn(f"factsCheckedOn {value!r} is not a past day like 2026-12-30 or a time like 2026-12-30T08:15:00Z: "
              "new posts about hours and prices are not looked for")
         return
@@ -123,11 +125,18 @@ def cmd_facts(args) -> None:
     _, pages, _ = read_raw(raw)
     posts = facts.pending([item for page in pages for item in page.get("data", [])], checked)
     print(f"posts about hours or prices newer than {value}: {len(posts)}")
-    for post in posts:
-        print(post.line())
+    try:
+        highlights = facts.highlights_due(data.get("highlights"), now)
+    except ValueError as error:
+        warn(f"{error}: nobody is reminded to compare the highlights")
+        highlights = []
+    lines = [post.line() for post in posts] + highlights
+    for line in lines:
+        print(line)
+    bodies = ([facts.issue_body(posts, value)] if posts else []) + ([facts.highlights_body(highlights)] if highlights else [])
     set_output("checked", "true")
-    set_output("posts", "\n".join(post.line() for post in posts))
-    set_output("body", facts.issue_body(posts, value) if posts else "")
+    set_output("posts", "\n".join(lines))
+    set_output("body", "\n\n---\n\n".join(bodies))
 
 
 def read_property(path: Path, key: str) -> str:
@@ -260,7 +269,7 @@ def main(argv: list[str] | None = None) -> None:
     build.add_argument("--placeholder-images", action="store_true", help="generate PNGs instead of downloading")
     build.set_defaults(run=cmd_build)
 
-    alarm = commands.add_parser("facts", help="list new posts about hours or prices (curated.json: factsCheckedOn)")
+    alarm = commands.add_parser("facts", help="list what to compare with curated.json: new posts about hours or prices, old highlights")
     alarm.add_argument("--curated", default="curated.json")
     alarm.add_argument("--raw", default="raw", help="directory written by fetch")
     alarm.set_defaults(run=cmd_facts)

@@ -103,15 +103,35 @@ class PendingTest(unittest.TestCase):
         self.assertNotIn("@", body, "no captions: a handle would notify a stranger on GitHub")
 
 
+class HighlightsTest(unittest.TestCase):
+    LINK = "https://www.instagram.com/stories/highlights/1/"
+    HIGHLIGHTS = {"checkedOn": "2027-01-01", "links": [LINK]}
+
+    def test_due_after_a_month_and_the_line_stays_the_same(self):
+        line = f"- 2027-01-31, highlight not compared for a month: {self.LINK}"
+        for now, expected in (("2027-01-30T21:59:59Z", []), ("2027-01-30T22:00:00Z", [line]), ("2027-05-01T10:00:00Z", [line])):
+            self.assertEqual(facts.highlights_due(self.HIGHLIGHTS, moment(now)), expected, now)
+
+    def test_a_typing_mistake_never_turns_the_reminder_off_unnoticed(self):
+        now = moment("2027-05-01T10:00:00Z")
+        self.assertEqual(facts.highlights_due(None, now), [], "not set is a choice")
+        for highlights in ({}, [self.LINK], {"links": [self.LINK]}, {"checkedOn": "01.02.2027", "links": [self.LINK]},
+                           {"checkedOn": "2072-01-01", "links": [self.LINK]}, {"checkedOn": "2027-01-01"},
+                           {"checkedOn": "2027-01-01", "links": None}):
+            with self.assertRaises(ValueError, msg=highlights):
+                facts.highlights_due(highlights, now)
+
+
 class FactsCommandTest(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.dir = Path(tmp.name)
 
-    def run_facts(self, checked_on="2026-12-16", raw=FIXTURES):
+    def run_facts(self, checked_on="2026-12-16", raw=FIXTURES, highlights=None):
         data = curated()
         data["factsCheckedOn"] = checked_on
+        data["highlights"] = highlights
         path, output = self.dir / "curated.json", self.dir / "output"
         path.write_text(json.dumps(data), encoding="utf-8")
         output.write_text("", encoding="utf-8")
@@ -132,6 +152,22 @@ class FactsCommandTest(unittest.TestCase):
         self.assertEqual(self.run_facts("2026-12-20T16:00:00Z")[0], {"checked": "true", "posts": "", "body": ""})
         self.assertEqual(self.run_facts(raw=self.dir / "no-instagram")[0], {}, "a curated-only run must not close the issue")
         self.assertEqual(self.run_facts(None)[0], {})
+
+    def test_old_highlights_join_the_posts_or_come_alone(self):
+        old = {"checkedOn": "2026-09-01", "links": [HighlightsTest.LINK]}
+        line = f"- 2026-10-01, highlight not compared for a month: {HighlightsTest.LINK}"
+        both, _ = self.run_facts(highlights=old)
+        self.assertEqual(both["posts"].splitlines(), ["- 2026-12-20, hours: https://www.instagram.com/p/FIXTURE0002/", line])
+        self.assertIn("`factsCheckedOn`", both["body"])
+        alone, _ = self.run_facts("2026-12-20T16:00:00Z", highlights=old)
+        self.assertEqual(alone["posts"], line)
+        self.assertNotIn("`factsCheckedOn`", alone["body"])
+        self.assertIn("set `highlights.checkedOn`", alone["body"])
+
+    def test_wrong_highlights_warn_and_the_posts_are_still_listed(self):
+        outputs, printed = self.run_facts(highlights={"checkedOn": "01.02.2027", "links": [HighlightsTest.LINK]})
+        self.assertEqual(outputs["posts"], "- 2026-12-20, hours: https://www.instagram.com/p/FIXTURE0002/")
+        self.assertIn("nobody is reminded", printed)
 
     def test_a_wrong_date_warns_and_never_fails(self):
         for value in ("30.12.2026", "2999-01-01", 20261230):

@@ -1,6 +1,13 @@
 {
   "$comment": "Hand-edited club content, read from the club's own Instagram and Google Maps; factsCheckedOn says until when their posts were compared with it. Text maps need uk and en; pl, sk, lt, de, hu, ro, it, fr, es are optional; never ru. See README.",
   "factsCheckedOn": "2027-01-01",
+  "highlights": {
+    "checkedOn": "2027-01-01",
+    "links": [
+      "https://www.instagram.com/stories/highlights/17855999360954500/",
+      "https://www.instagram.com/stories/highlights/18216774934232586/"
+    ]
+  },
   "club": {
     "name": "Crossbee",
     "instagram": "cross_bee_fitnessclub",

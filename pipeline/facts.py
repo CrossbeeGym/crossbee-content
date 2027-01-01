@@ -1,8 +1,12 @@
-"""The alarm for curated.json: posts newer than its factsCheckedOn that talk about opening hours or prices.
+"""The alarm for curated.json: posts newer than its factsCheckedOn that talk about opening hours or prices, and a monthly
+reminder to look at the profile's highlights.
 
 The app shows the hours and prices of curated.json, never those of a post, and the club often writes the new numbers only
 in the picture. So a person has to compare; this module finds the posts and writes the issue. The content workflow opens,
 updates and closes it (job facts-alarm).
+
+Instagram's API does not give highlights at all, and the club changed its prices only there on 2026-09-15: the app showed the
+old ones for three months. Nothing can notice that, so the reminder comes by date.
 """
 from __future__ import annotations
 
@@ -23,6 +27,9 @@ PRICES_TALK = re.compile(
     r"\bцін(?:а|и|у|ою|ам|ами|ах)?\b|\b(?:абонемент|сертифікат|тренуван|відвідуван)\w*[^.!?]{0,60}\d\s*(?:грн|гривень|₴)",
     re.IGNORECASE,
 )
+
+
+HIGHLIGHTS_EVERY = datetime.timedelta(days=30)
 
 
 class Pending(NamedTuple):
@@ -72,6 +79,34 @@ def pending(items: list[dict], checked: datetime.datetime) -> list[Pending]:
     return sorted(found, reverse=True)
 
 
+def highlights_due(highlights: dict | None, now: datetime.datetime) -> list[str]:
+    """One line per highlight once their last comparison is HIGHLIGHTS_EVERY old, in the form of Pending.line: the day is the
+    day they became due, so the line stays the same and the issue does not change with every run. None (not set) is no reminder;
+    anything else that cannot be read is a ValueError, because a typing mistake would turn the reminder off unnoticed."""
+    if highlights is None:
+        return []
+    checked = checked_until(highlights.get("checkedOn")) if isinstance(highlights, dict) else None
+    links = highlights.get("links") if checked else None
+    if checked is None or checked > now or not isinstance(links, list) or not all(isinstance(link, str) for link in links):
+        raise ValueError('highlights needs "checkedOn", a past day like 2026-12-30, and "links", a list of addresses')
+    if now < checked + HIGHLIGHTS_EVERY:
+        return []
+    due = transform.kyiv_date(checked + HIGHLIGHTS_EVERY).isoformat()
+    return [f"- {due}, highlight not compared for a month: {link}" for link in links]
+
+
+def highlights_body(lines: list[str]) -> str:
+    return "\n".join([
+        "The club also publishes prices and hours in the highlights of its profile. Instagram does not give them to this "
+        "workflow, so a person has to look once a month. They open in a browser, the first picture without signing in.",
+        "",
+        *lines,
+        "",
+        "**How to silence this:** correct `curated.json` if something differs, and set `highlights.checkedOn` to the day of the "
+        "comparison.",
+    ])
+
+
 def issue_body(posts: list[Pending], checked_on: str) -> str:
     """Links and dates only, no captions: they name people, and an @handle in an issue would notify a stranger."""
     return "\n".join([
@@ -87,6 +122,6 @@ def issue_body(posts: list[Pending], checked_on: str) -> str:
         "",
         "**How to silence this:** correct `curated.json` if something differs, and set `factsCheckedOn` to "
         f"`{transform.iso_utc(posts[0].published)}`, the time of the newest post above, so that any later post is still "
-        "noticed. The next run of the content workflow closes this issue. Closing it by hand is not enough: the next run "
+        "noticed. When nothing else is listed here, the next run of the content workflow closes this issue. Closing it by hand is not enough: the next run "
         "opens a new one.",
     ])

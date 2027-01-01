@@ -100,7 +100,8 @@ jobs:
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 
-  # One open issue while posts newer than factsCheckedOn (curated.json) talk about hours or prices (README, "factsCheckedOn").
+  # One open issue while posts newer than factsCheckedOn (curated.json) talk about hours or prices, or the profile's highlights
+  # were not compared for a month (README, "factsCheckedOn" and "highlights").
   # Beside deploy, not before it, so a failure here cannot stop publishing. It has the only write permission it needs, and
   # no checkout. Skipped when the posts were not read (no token, or Instagram unticked): then an open issue stays as it is.
   facts-alarm:
@@ -116,14 +117,14 @@ jobs:
       - name: Open, update or close the issue
         env:
           GH_TOKEN: ${{ github.token }}
-          ISSUE_TITLE: "New posts about hours or prices: check curated.json"
+          ISSUE_TITLE: "Hours and prices: compare curated.json with Instagram"
           POSTS: ${{ needs.build.outputs.facts_posts }}
           BODY: ${{ needs.build.outputs.facts_body }}
         run: |
           number=$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" --jq "[.[] | select(.title == \"$ISSUE_TITLE\")][0].number // empty")
           if [ -z "$POSTS" ]; then
             if [ -n "$number" ]; then
-              gh issue close "$number" --repo "$GITHUB_REPOSITORY" --comment "Nothing left to compare: no post about hours or prices is newer than \`factsCheckedOn\`."
+              gh issue close "$number" --repo "$GITHUB_REPOSITORY" --comment "Nothing left to compare."
             fi
           elif [ -z "$number" ]; then
             gh issue create --repo "$GITHUB_REPOSITORY" --title "$ISSUE_TITLE" --body "$BODY"
