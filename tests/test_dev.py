@@ -45,6 +45,7 @@ class DevCommandTest(unittest.TestCase):
                               side_effect=lambda token, ig, **kw: [self.fetcher("media.json")(token, ig),
                                                                     self.fetcher("media-page-2.json")(token, ig)]),
             mock.patch.object(graph, "fetch_stories", side_effect=self.fetcher("stories.json")),
+            mock.patch.object(graph, "fetch_joint_pages", side_effect=graph.GraphError("HTTP 400: (#10) no permission", 10)),
             mock.patch.object(images, "download", side_effect=self.download),
             mock.patch.object(images, "resize", side_effect=lambda data: fake_jpeg(1080, 1350)),
         ]

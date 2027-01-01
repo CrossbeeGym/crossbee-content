@@ -205,7 +205,7 @@ class HostedNameTest(unittest.TestCase):
 
 
 class BuildSnapshotTest(unittest.TestCase):
-    def build(self, download=None, me="default", pages=None, data=None, stories="default"):
+    def build(self, download=None, me="default", pages=None, data=None, stories="default", joint=None):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.download = download or StubDownload()
@@ -213,7 +213,7 @@ class BuildSnapshotTest(unittest.TestCase):
         me = load("profile.json") if me == "default" else me
         pages = [load("media.json"), load("media-page-2.json")] if pages is None else pages
         stories = load("stories.json") if stories == "default" else stories
-        return transform.build_snapshot(data or curated(), me, pages, store.host, NOW, stories_page=stories)
+        return transform.build_snapshot(data or curated(), me, pages, store.host, NOW, stories_page=stories, joint_pages=joint)
 
     def test_fixture_build_is_valid(self):
         snapshot = self.build()
@@ -501,6 +501,48 @@ class BuildSnapshotTest(unittest.TestCase):
         copied = [url.split("/")[-1].split("?")[0] for url in self.download.requested if "story" in url]
         self.assertEqual(copied, ["fixture_story_01_thumb.jpg", "fixture_story_03.jpg"], "no picture of an expired story")
         self.assertTrue(all(".mp4" not in url for url in self.download.requested), "videos are never downloaded")
+
+    def test_joint_posts_carry_their_author_and_never_speak_for_the_club(self):
+        store_notices = self.build()["notices"]
+        snapshot = self.build(joint=[load("joint.json")])
+        joint = {p["id"]: p for p in snapshot["posts"] if p.get("author")}
+        reel, album = joint["17970000000000001"], joint["17970000000000002"]
+        self.assertEqual((reel["author"], reel["kind"], reel["teamIds"]), ("coach_a_placeholder", "news", ["coach-a"]))
+        self.assertEqual((album["author"], album["kind"], len(album["media"])), ("partner.fixture", "achievement", 2))
+        page = load("joint.json")
+        del page["data"][1]["children"]
+        cover = next(p for p in self.build(joint=[page])["posts"] if p["id"] == album["id"])
+        self.assertEqual(len(cover["media"]), 1, "without its pictures a set shows the cover")
+        self.assertEqual(snapshot["notices"], store_notices, "a notice hashtag of somebody else makes no banner")
+        dates = [p["publishedAt"] for p in snapshot["posts"]]
+        self.assertEqual(dates, sorted(dates, reverse=True))
+
+    def test_odd_or_repeated_joint_posts_never_stop_the_snapshot(self):
+        good, album = load("joint.json")["data"]
+        own = load("media.json")["data"][0]
+        odd = [{}, None, "text", {**good, "id": None}, {**good, "id": "1", "timestamp": "yesterday"}, {**good, "id": "2", "username": "a b"},
+               {**good, "id": "3", "permalink": "http://example.org/p/A/"}, {**good, "id": "4", "media_type": "LIVE"}]
+        pages = [{"data": [*odd, good, {**own, "username": "crossbee_fixture"}]}, {"data": [good, {**album, "children": None}]}, {"data": None}, []]
+        with contextlib.redirect_stderr(io.StringIO()) as stderr:
+            snapshot = self.build(joint=pages)
+        self.assertEqual(schema.validate(snapshot, SCHEMA) + transform.semantic_errors(snapshot), [])
+        self.assertEqual([p["id"] for p in snapshot["posts"] if p.get("author")], [good["id"], album["id"]])
+        self.assertIn(f"{len(odd)} joint posts left out", stderr.getvalue())
+
+    def test_a_video_file_is_never_published_as_a_picture(self):
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stderr(io.StringIO()):
+            store = images.ImageStore(Path(tmp) / "v1", lambda url: b"\x00\x00\x00\x20ftypisom")
+            self.assertIsNone(store.host("https://scontent.cdninstagram.com/a.mp4", "post"))
+
+    def test_a_joint_post_can_be_hidden_and_the_club_keeps_its_own_thirty(self):
+        data = curated()
+        data["hiddenPosts"].append({"post": "FIXTUREJOINT1"})
+        page = load("joint.json")
+        page["data"] += [{**page["data"][0], "id": f"9{n}", "permalink": f"https://www.instagram.com/reel/MORE{n}/"} for n in range(40)]
+        posts = self.build(data=data, joint=[page])["posts"]
+        self.assertNotIn("17970000000000001", [p["id"] for p in posts])
+        self.assertEqual(sum(bool(p.get("author")) for p in posts), transform.MAX_JOINT_POSTS)
+        self.assertEqual(sum(not p.get("author") for p in posts), len(self.build()["posts"]))
 
     def test_gym_pictures_come_from_posts_in_the_listed_order(self):
         data = curated()

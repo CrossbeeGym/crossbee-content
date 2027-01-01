@@ -63,6 +63,20 @@ def read_raw(raw_dir: Path):
     return profile, pages, stories
 
 
+def read_joint(raw_dir: Path) -> list[dict]:
+    """joint.json, joint-page-2.json, …; none in responses fetched before joint posts were read."""
+    return [json.loads(p.read_text(encoding="utf-8")) for p in sorted(raw_dir.glob("joint*.json"), key=_page_number)]
+
+
+def fetch_joint(token: str, ig_user_id: str) -> list[dict]:
+    """An extra: without it the club's own posts, hours and prices still go out."""
+    try:
+        return [{**page, "paging": page.get("paging") or {}} for page in graph.fetch_joint_pages(token, ig_user_id)]
+    except (graph.GraphError, AttributeError, TypeError) as error:
+        warn(f"joint posts not read: {error if isinstance(error, graph.GraphError) else 'an unusual answer'}")
+        return []
+
+
 def check(snapshot: dict, schema_path: Path = SCHEMA) -> list[str]:
     return schema.validate(snapshot, json.loads(schema_path.read_text(encoding="utf-8"))) + transform.semantic_errors(snapshot)
 
@@ -73,6 +87,8 @@ def cmd_fetch(args) -> None:
     _write_json(out / "profile.json", graph.fetch_profile(token, ig_user_id))
     for number, page in enumerate(graph.fetch_media_pages(token, ig_user_id), start=1):
         _write_json(out / ("media.json" if number == 1 else f"media-page-{number}.json"), graph.scrub(page))
+    for number, page in enumerate(fetch_joint(token, ig_user_id), start=1):
+        _write_json(out / ("joint.json" if number == 1 else f"joint-page-{number}.json"), graph.scrub(page))
     _write_json(out / "stories.json", graph.scrub(graph.fetch_stories(token, ig_user_id)))
     print(f"fetched into {out} (token removed from paging links; still keep raw responses out of the site)")
 
@@ -92,7 +108,8 @@ def cmd_build(args) -> None:
             sys.exit(f"{args.curated} still has placeholder values; replace them before publishing (README, step 0):\n  "
                      + "\n  ".join(placeholders))
     try:
-        snapshot = transform.build_snapshot(curated, me, pages, store.host, now, source=source, stories_page=stories)
+        joint = read_joint(raw) if raw and me is not None else []
+        snapshot = transform.build_snapshot(curated, me, pages, store.host, now, source=source, stories_page=stories, joint_pages=joint)
     except transform.CuratedError as error:
         sys.exit(str(error))
     errors = check(snapshot)
@@ -168,6 +185,7 @@ def cmd_dev(args) -> None:
         me = graph.fetch_profile(token, ig_user_id)
         pages = graph.fetch_media_pages(token, ig_user_id)
         stories = graph.fetch_stories(token, ig_user_id)
+        joint = fetch_joint(token, ig_user_id)
     except graph.GraphError as error:
         sys.exit(f"Instagram fetch FAILED: {error}")
     curated = json.loads(Path(args.curated).read_text(encoding="utf-8"))
@@ -177,7 +195,7 @@ def cmd_dev(args) -> None:
     store = images.ImageStore(version_dir, images.download_resized)
     now = datetime.datetime.now(datetime.timezone.utc)
     try:
-        snapshot = transform.build_snapshot(curated, me, pages, store.host, now, source="instagram", stories_page=stories)
+        snapshot = transform.build_snapshot(curated, me, pages, store.host, now, source="instagram", stories_page=stories, joint_pages=joint)
     except transform.CuratedError as error:
         sys.exit(str(error))
     errors = check(snapshot)

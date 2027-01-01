@@ -45,6 +45,10 @@ def image_size(data: bytes) -> tuple[int | None, int | None]:
     return None, None
 
 
+def is_picture(data: bytes) -> bool:
+    return data[:2] == b"\xff\xd8" or extension(data) != "jpg"
+
+
 def extension(data: bytes) -> str:
     if data[:8] == b"\x89PNG\r\n\x1a\n":
         return "png"
@@ -112,6 +116,9 @@ class ImageStore:
             data = self.fetch(source_url)
         except Exception as error:  # noqa: BLE001 - one missing image must not fail the whole snapshot
             warn(f"image {stem} not copied: {type(error).__name__}")
+            return None
+        if not is_picture(data):
+            warn(f"image {stem} not copied: the file is no picture")
             return None
         name = hosted_name(stem, data)
         self.images_dir.mkdir(parents=True, exist_ok=True)

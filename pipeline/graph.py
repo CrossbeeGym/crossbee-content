@@ -21,6 +21,9 @@ MEDIA_FIELDS = (
     "id,caption,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp,is_shared_to_feed,"
     "children{id,media_type,media_url,thumbnail_url}"
 )
+# Posts of other accounts where the club accepted to be a co-author: they stand on its page, but /media leaves them out.
+JOINT_FIELDS = "id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,username,children{id,media_type,media_url,thumbnail_url}"
+MAX_JOINT_PAGES = 2
 STORY_FIELDS = "id,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp"
 REQUIRED_PERMISSION = "instagram_basic"
 # Every post the API gives (148 on 2027-01-01): photos of the gym and of coaches come from old ones too.
@@ -69,6 +72,16 @@ def fetch_media_pages(token: str, ig_user_id: str, get: Get = get_json, max_page
     pages = [get(_url(f"{ig_user_id}/media", token, fields=MEDIA_FIELDS, limit="25"))]
     while len(pages) < max_pages and pages[-1].get("paging", {}).get("next"):
         pages.append(get(pages[-1]["paging"]["next"]))
+    return pages
+
+
+def fetch_joint_pages(token: str, ig_user_id: str, get: Get = get_json) -> list[dict]:
+    pages = [get(_url(f"{ig_user_id}/collaborative_media", token, fields=JOINT_FIELDS, limit="25"))]
+    while len(pages) < MAX_JOINT_PAGES and (pages[-1].get("paging") or {}).get("next"):
+        try:
+            pages.append(get(pages[-1]["paging"]["next"]))
+        except GraphError:
+            break  # the newest ones are on the first page
     return pages
 
 

@@ -1,0 +1,37 @@
+{
+  "data": [
+    {
+      "id": "17970000000000001",
+      "caption": "Спільне тренування #crossbee_notice [20.12–31.12]",
+      "media_type": "VIDEO",
+      "media_url": "https://scontent.cdninstagram.com/fixture_joint_01.mp4",
+      "thumbnail_url": "https://scontent.cdninstagram.com/fixture_joint_01_thumb.jpg",
+      "permalink": "https://www.instagram.com/reel/FIXTUREJOINT1/",
+      "timestamp": "2026-12-20T18:00:00+0000",
+      "username": "coach_a_placeholder"
+    },
+    {
+      "id": "17970000000000002",
+      "caption": "Вітаємо, 1 місце! #crossbee_achievement",
+      "media_type": "CAROUSEL_ALBUM",
+      "media_url": "https://scontent.cdninstagram.com/fixture_joint_02_a.jpg",
+      "permalink": "https://www.instagram.com/p/FIXTUREJOINT2/",
+      "timestamp": "2026-11-02T09:00:00+0000",
+      "username": "partner.fixture",
+      "children": {
+        "data": [
+          {
+            "id": "17970000000000021",
+            "media_type": "IMAGE",
+            "media_url": "https://scontent.cdninstagram.com/fixture_joint_02_a.jpg"
+          },
+          {
+            "id": "17970000000000022",
+            "media_type": "IMAGE",
+            "media_url": "https://scontent.cdninstagram.com/fixture_joint_02_b.jpg"
+          }
+        ]
+      }
+    }
+  ]
+}

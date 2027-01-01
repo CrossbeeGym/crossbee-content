@@ -158,7 +158,7 @@ stays broken); it closes the issue by itself once the check is green again.
 | content fails at "Fetch Instagram" | Token problem (see above) or Meta outage | The app keeps the last good snapshot; fix the token. Urgent `curated.json` change (a closure notice) meanwhile: Actions → content → Run workflow with **Instagram unticked** — publishes curated content only, so posts disappear from the app until the next normal run |
 | content fails at "Build and validate" | A mistake in `curated.json` (the message names the field), or a placeholder left | Fix the field; the push runs the workflow again |
 | Run summary warns "photoPost is not among the fetched posts" | The post was deleted, or is older than all the posts Instagram gives (about 150) | Use a newer post of that person |
-| Run summary warns "hiddenPosts …: not among the fetched posts" | The post was deleted (then remove the entry), or the short code has a typing mistake (then the post is still in the app) | Check the entry in `curated.json` |
+| Run summary warns "hiddenPosts …: not among the fetched posts" | The post was deleted (then remove the entry), is an old joint post or joint posts were not read in this run (then leave it), or the short code has a typing mistake (then the post is still in the app) | Check the entry in `curated.json` |
 | The issue "Hours and prices: compare curated.json with Instagram" is open | The club posted about hours or prices after `factsCheckedOn`, or its highlights were not compared for a month | Do what the issue says (see "Editing `curated.json`"); the next run closes it |
 | The job **facts-alarm** is red | GitHub refused to open or close that issue | The snapshot is published all the same; the next run tries again |
 | Run summary warns "the Instagram bio says …" or "the phone in the Instagram bio differs" | The Instagram bio and `curated.json` disagree (hours or reception phone) | Fix whichever is wrong; the app always shows `curated.json` |
@@ -188,6 +188,9 @@ marker is an announcement at most: it never becomes a banner and never changes t
   in `curated.json` and the coach gave consent, the app links the post to the coach.
 - **Reels and videos**: the app shows the cover image with a play badge and opens the post in Instagram to play it
   (videos are never copied). Reels not shared to the feed are included too.
+- **Joint posts**: posts of coaches and partners where the club accepted to be a co-author stand on the club's page, so the newest 20
+  come too (`/collaborative_media`, no extra permission), with the author's name. They are only news or a result: their hashtags never
+  make a banner, a schedule or a WOD. To hide one, list it in `hiddenPosts`. Of a joint set of photos Instagram gives only the cover.
 - **Stories**: while a story is live (24 hours), the app shows its picture on Home, for a video its still; the video plays on
   Instagram. Instagram does not give stories that the club reshared from others. To take a story out of the app, delete it on
   Instagram: the next run removes the picture, within two hours in the daytime and by about 6:30 after the last evening run. Sooner:

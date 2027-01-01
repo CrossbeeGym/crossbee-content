@@ -113,6 +113,7 @@
           "id": { "$ref": "#/$defs/id" },
           "kind": { "enum": ["news", "wod", "schedule", "notice", "event", "achievement", "announcement"], "description": "achievement (added 2026-12-29): the club congratulates athletes on a competition result; from #crossbee_achievement or recognised in the caption. announcement (added 2026-12-30): changed hours, prices, an offer, an event with a date or registration, a fundraiser; from #crossbee_announcement or recognised in the caption. An app that does not know a kind shows the post as news." },
           "caption": { "type": ["string", "null"], "description": "Single language as posted; #crossbee_* tags and the notice date marker removed." },
+          "author": { "oneOf": [{ "$ref": "#/$defs/handle" }, { "type": "null" }], "description": "Optional (added 2027-01-01; absent = null). Who published a joint post: another account is the author and the club accepted to be named beside it. Null: the club itself." },
           "permalink": { "type": "string", "pattern": "^https://www\\.instagram\\.com/" },
           "publishedAt": { "type": "string", "format": "date-time" },
           "media": {

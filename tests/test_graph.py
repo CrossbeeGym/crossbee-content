@@ -29,6 +29,8 @@ class FakeGraph:
             return load("profile.json")
         if path == f"{IG}/media":
             return load("media-page-2.json") if "after" in query else load("media.json")
+        if path == f"{IG}/collaborative_media":
+            return load("joint.json")
         if path == f"{IG}/stories":
             return load("stories.json")
         if path == "me/permissions" and self.page_token:
@@ -53,12 +55,24 @@ class GraphTest(unittest.TestCase):
         fake = FakeGraph()
         graph.fetch_profile("TOKEN", IG, get=fake)
         graph.fetch_media_pages("TOKEN", IG, get=fake)
+        graph.fetch_joint_pages("TOKEN", IG, get=fake)
         graph.fetch_stories("TOKEN", IG, get=fake)
-        for url in fake.urls[:-2] + fake.urls[-1:]:  # the second media page is Meta's own paging link
+        for url in fake.urls[:2] + fake.urls[3:]:  # the second media page is Meta's own paging link
             self.assertTrue(url.startswith(f"https://graph.facebook.com/{graph.API_VERSION}/{IG}"), url)
         self.assertEqual(fake.query(0)["fields"], [graph.PROFILE_FIELDS])
         self.assertEqual(fake.query(-1)["fields"], [graph.STORY_FIELDS])
         self.assertTrue({"media_url", "thumbnail_url"} <= set(graph.STORY_FIELDS.split(",")), "the pictures of stories")
+
+    def test_joint_posts_keep_the_first_page_when_the_next_fails(self):
+        answers = iter([{"data": [1], "paging": {"next": "https://graph.facebook.com/next"}}, graph.GraphError("timeout")])
+
+        def get(url):
+            answer = next(answers)
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+
+        self.assertEqual([page["data"] for page in graph.fetch_joint_pages("TOKEN", IG, get=get)], [[1]])
 
     def test_media_follows_paging_next_until_the_last_page(self):
         fake = FakeGraph()

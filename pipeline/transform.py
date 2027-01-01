@@ -10,6 +10,8 @@ from pipeline.report import warn
 
 KYIV = "Europe/Kyiv"
 MAX_POSTS = 30
+# On top of MAX_POSTS, so that busy coaches never push the club's own posts out of the snapshot.
+MAX_JOINT_POSTS = 20
 NOTICE_MAX_CHARS = 200
 NOTICE_SEVERITY_FROM_INSTAGRAM = "warning"
 KIND_PRIORITY = ("wod", "schedule", "event", "achievement", "announcement")
@@ -228,7 +230,8 @@ def _sources(item: dict) -> list[tuple[str, str | None]]:
     """(type, url of the file to copy): images copy media_url, videos only their thumbnail."""
     if item.get("media_type") == "CAROUSEL_ALBUM":
         children = item.get("children", {}).get("data", [])
-        return [source for child in children for source in _sources(child)]
+        # Of a joint post Instagram gives only the cover.
+        return [source for child in children for source in _sources(child)] or [("image", item.get("media_url"))]
     if item.get("media_type") == "VIDEO":
         return [("video", item.get("thumbnail_url"))]
     return [("image", item.get("media_url"))]
@@ -313,6 +316,53 @@ def build_posts(items: list[dict], host: Host, today: datetime.date, coaches: di
                 "postId": item["id"] if media else None,
             })
     return posts, notices
+
+
+def usable_joint(pages: list[dict], own: list[dict]) -> list[dict]:
+    """The joint posts that can be published, each once. They are an extra, so whatever Instagram answers, a post that is not as
+    expected is left out and never stops the hours and prices. The club's own copy of a post wins."""
+    seen = {item.get("id") for item in own} | {shortcode(item.get("permalink")) for item in own}
+    found, odd = [], 0
+    for item in [item for page in pages if isinstance(page, dict) for item in page.get("data") or []]:
+        try:
+            code = shortcode(item["permalink"])
+            complete = (item["permalink"].startswith("https://www.instagram.com/") and code and re.fullmatch(r"[A-Za-z0-9_-]+", item["id"])
+                        and re.fullmatch(r"[A-Za-z0-9._]+", item["username"]) and item["media_type"] in ("IMAGE", "VIDEO", "CAROUSEL_ALBUM"))
+            parse_instagram_time(item["timestamp"])
+        except (KeyError, TypeError, ValueError, AttributeError):
+            complete = False
+        if not complete:
+            odd += 1
+        elif not {item["id"], code} & seen:
+            seen |= {item["id"], code}
+            found.append({**item, "children": item.get("children") or {}})
+    if odd:
+        warn(f"{odd} joint posts left out: not as Instagram usually describes a post")
+    return found
+
+
+def build_joint_posts(items: list[dict], host: Host, today: datetime.date, coaches: dict[str, str]) -> list[dict]:
+    """Posts of other accounts on the club's page, newest first. Only news or a result: what somebody else writes must never
+    become a banner, the schedule or the WOD of the club, whatever hashtags it has."""
+    posts = []
+    for item in sorted(items, key=lambda i: parse_instagram_time(i["timestamp"]), reverse=True)[:MAX_JOINT_POSTS]:
+        media = _media(item, host)
+        if not media:
+            warn(f"joint post {item['permalink']} has no media that could be copied: skipped")
+            continue
+        published = parse_instagram_time(item["timestamp"])
+        people = [item["username"].lower(), *mentions(item.get("caption"))]
+        posts.append({
+            "id": item["id"],
+            "kind": "achievement" if classify(item.get("caption"), kyiv_date(published))[0] == "achievement" else "news",
+            "author": item["username"],
+            "caption": clean_caption(item.get("caption"), None),
+            "permalink": item["permalink"],
+            "publishedAt": iso_utc(published),
+            "media": media,
+            "teamIds": list(dict.fromkeys(coaches[h] for h in people if h in coaches)),
+        })
+    return posts
 
 
 def build_stories(items: list[dict], now: datetime.datetime, host: Host) -> list[dict]:
@@ -424,7 +474,7 @@ def visible_items(curated: dict, items: list[dict], today: datetime.date) -> lis
     hidden = [hidden_post(entry) for entry in curated.get("hiddenPosts") or []]
     fetched = {shortcode(item.get("permalink")) for item in items}
     for code in sorted({code for code, _ in hidden} - fetched) if items else []:
-        warn(f"hiddenPosts {code}: not among the fetched posts (very old, deleted, or a typing mistake)")
+        warn(f"hiddenPosts {code}: not among the fetched posts (deleted, a typing mistake, or a joint post that is old or was not read this time)")
     gone = {code for code, after in hidden if after is None or today > after}
     return [item for item in items if shortcode(item.get("permalink")) not in gone]
 
@@ -532,6 +582,7 @@ def build_snapshot(
     now: datetime.datetime,
     source: str | None = None,
     stories_page: dict | None = None,
+    joint_pages: list[dict] | None = None,
 ) -> dict:
     """me None and no pages = curated-only snapshot (no Instagram token yet)."""
     check_curated(curated)
@@ -539,8 +590,12 @@ def build_snapshot(
     items = [item for page in media_pages for item in page.get("data", [])]
     team = build_team(curated.get("team", []), items, host)
     coaches = {person["instagram"].lower(): person["id"] for person in team if person.get("instagram")}
-    visible = visible_items(curated, items, today)
+    joint = usable_joint(joint_pages or [], items)
+    joint_ids = {item["id"] for item in joint}
+    shown = visible_items(curated, items + joint, today)
+    visible, visible_joint = ([i for i in shown if (i["id"] in joint_ids) == is_joint] for is_joint in (False, True))
     posts, instagram_notices = build_posts(visible, host, today, coaches)
+    posts = sorted(posts + build_joint_posts(visible_joint, host, today, coaches), key=lambda p: p["publishedAt"], reverse=True)
     for mismatch in bio_mismatches((me or {}).get("biography"), curated):
         warn(f"{mismatch} (curated.json is published; fix whichever is wrong)")
 
