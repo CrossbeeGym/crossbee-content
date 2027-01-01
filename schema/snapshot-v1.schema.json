@@ -160,7 +160,8 @@
           "role": { "$ref": "#/$defs/localized" },
           "photoUrl": { "$ref": "#/$defs/nullableUrl" },
           "instagram": { "oneOf": [{ "$ref": "#/$defs/handle" }, { "type": "null" }] },
-          "about": { "$ref": "#/$defs/nullableLocalized", "description": "Optional (added 2027-01-01; absent = null). Experience and titles, one per line." }
+          "about": { "$ref": "#/$defs/nullableLocalized", "description": "Optional (added 2027-01-01; absent = null). Experience and titles, one per line." },
+          "nameLatin": { "type": ["string", "null"], "minLength": 1, "description": "Optional (added 2027-01-01; absent = null). The name in Latin letters, for every language but Ukrainian. Null: name." }
         }
       }
     },

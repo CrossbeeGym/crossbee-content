@@ -240,7 +240,8 @@ first, so older ones take their place.
   public: do not write here why a post is hidden (other fields than `post` and `after` are refused).
 - `team`: a person appears **only with `"consent": true`** (name and photo). `photoPost` = the link of one of the
   club's Instagram posts that shows the person (Instagram → ⋯ → Copy link); its first image becomes the photo. When
-  the post was deleted, the person has no photo and the run summary shows a warning. `about` (optional text map): experience
+  the post was deleted, the person has no photo and the run summary shows a warning. `nameLatin` (optional): the name in Latin letters, shown in every
+  language but Ukrainian. `about` (optional text map): experience
   and titles, one per line (`\n`). Set `consent` to `false` or remove the entry to take
   the name and photo down on the next run. `instagram` (handle without `@`, or `null`) links posts that `@mention`
   the coach.

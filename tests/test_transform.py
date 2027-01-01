@@ -273,6 +273,7 @@ class BuildSnapshotTest(unittest.TestCase):
         self.assertNotIn("photoPost", team[0])
         self.assertEqual(team[0]["about"]["en"], "First title (placeholder)\nSecond title (placeholder)")
         self.assertIsNone(team[1]["about"])
+        self.assertEqual([p["nameLatin"] for p in team[:2]], ["Coach A (Latin)", None])
 
     def test_shortcode_from_copied_links(self):
         self.assertEqual(transform.shortcode("https://www.instagram.com/p/AbC_1-x/?igsh=xyz"), "AbC_1-x")

@@ -188,6 +188,7 @@
     {
       "id": "olha-pelykh",
       "name": "Ольга Пелих",
+      "nameLatin": "Olha Pelykh",
       "role": {
         "uk": "Тренер, кросфіт",
         "en": "Coach, CrossFit"
@@ -203,6 +204,7 @@
     {
       "id": "yurii-vovchuk",
       "name": "Юрій Вовчук",
+      "nameLatin": "Yurii Vovchuk",
       "role": {
         "uk": "Персональний тренер",
         "en": "Personal trainer"
@@ -218,6 +220,7 @@
     {
       "id": "oleksandra-kvashuk",
       "name": "Олександра Квашук",
+      "nameLatin": "Oleksandra Kvashuk",
       "role": {
         "uk": "Тренер",
         "en": "Coach"
@@ -233,6 +236,7 @@
     {
       "id": "svitlana-miskevych",
       "name": "Світлана Міскевич",
+      "nameLatin": "Svitlana Miskevych",
       "role": {
         "uk": "Персональний тренер",
         "en": "Personal trainer"
@@ -248,6 +252,7 @@
     {
       "id": "artem-onyshchuk",
       "name": "Артем Онищук",
+      "nameLatin": "Artem Onyshchuk",
       "role": {
         "uk": "Тренер, жим лежачи",
         "en": "Coach, bench press"
@@ -263,6 +268,7 @@
     {
       "id": "oleksandr-zashko",
       "name": "Олександр Зашко",
+      "nameLatin": "Oleksandr Zashko",
       "role": {
         "uk": "Персональний тренер",
         "en": "Personal trainer"
@@ -277,6 +283,7 @@
     {
       "id": "petro-mykhailovskyi",
       "name": "Петро Михайловський",
+      "nameLatin": "Petro Mykhailovskyi",
       "role": {
         "uk": "Фітнес-тренер",
         "en": "Fitness coach"
@@ -291,6 +298,7 @@
     {
       "id": "roman-lynnyk",
       "name": "Роман Линник",
+      "nameLatin": "Roman Lynnyk",
       "role": {
         "uk": "Персональний тренер",
         "en": "Personal trainer"

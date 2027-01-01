@@ -451,6 +451,7 @@ def build_team(curated_team: list[dict], items: list[dict], host: Host) -> list[
             "photoUrl": photo,
             "instagram": person.get("instagram"),
             "about": _localized(person.get("about")),
+            "nameLatin": person.get("nameLatin"),
         })
     return team
 

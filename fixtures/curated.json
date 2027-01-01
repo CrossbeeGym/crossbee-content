@@ -129,6 +129,7 @@
     {
       "id": "coach-a",
       "name": "Coach A",
+      "nameLatin": "Coach A (Latin)",
       "role": {
         "uk": "Головний тренер (заглушка)",
         "en": "Head coach (placeholder)",
