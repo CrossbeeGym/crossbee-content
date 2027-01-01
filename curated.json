@@ -1,6 +1,6 @@
 {
   "$comment": "Hand-edited club content, read from the club's own Instagram and Google Maps; factsCheckedOn says until when their posts were compared with it. Text maps need uk and en; pl, sk, lt, de, hu, ro, it, fr, es are optional; never ru. See README.",
-  "factsCheckedOn": "2026-12-29",
+  "factsCheckedOn": "2027-01-01",
   "club": {
     "name": "Crossbee",
     "instagram": "cross_bee_fitnessclub",
@@ -85,6 +85,9 @@
       "post": "DX6t4g_jDwf"
     },
     {
+      "post": "DX4G1KIjLg8"
+    },
+    {
       "post": "DXmgBtXDIXF",
       "after": "2026-05-03"
     },
@@ -109,7 +112,7 @@
     }
   ],
   "team": [],
-  "pricesValidFrom": "2026-05-04",
+  "pricesValidFrom": null,
   "prices": [
     {
       "id": "single",
@@ -129,7 +132,7 @@
         "uk": "Ранковий",
         "en": "Morning"
       },
-      "priceUah": 1200,
+      "priceUah": 1300,
       "note": {
         "uk": "12 тренувань, з 7:00 до 16:00. Після 16:00: +100 грн",
         "en": "12 sessions, 7:00–16:00. After 16:00: +100 UAH"
@@ -141,7 +144,7 @@
         "uk": "Повний",
         "en": "Full day"
       },
-      "priceUah": 1300,
+      "priceUah": 1400,
       "note": {
         "uk": "12 тренувань, з 7:00 до 22:00",
         "en": "12 sessions, 7:00–22:00"
@@ -153,7 +156,7 @@
         "uk": "Безлім",
         "en": "Unlimited"
       },
-      "priceUah": 1500,
+      "priceUah": 1600,
       "note": {
         "uk": "Необмежений, на місяць",
         "en": "Unlimited, one month"
