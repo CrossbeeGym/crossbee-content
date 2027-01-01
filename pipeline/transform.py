@@ -315,21 +315,26 @@ def build_posts(items: list[dict], host: Host, today: datetime.date, coaches: di
     return posts, notices
 
 
-def build_stories(items: list[dict], now: datetime.datetime) -> list[dict]:
-    """Live stories, newest first; past 24 hours they are dropped even if a stale response still lists them. The app
-    only rings the club avatar while one is live (gym.md, S11), so stills are not copied: thumbnailUrl, width and
-    height stay null (reserved in the schema) until a screen shows a story."""
+def build_stories(items: list[dict], now: datetime.datetime, host: Host) -> list[dict]:
+    """Live stories, newest first; past 24 hours they are dropped even if a stale response still lists them, and their
+    pictures leave the site with that run. A story without a picture stays: the app then only rings the club avatar."""
+    # A story is an extra: one that Instagram describes in another way must not stop the hours and prices.
+    complete = [i for i in items if i.get("id") and i.get("permalink") and i.get("timestamp") and i.get("media_type") in ("IMAGE", "VIDEO")]
+    if len(complete) < len(items):
+        warn(f"{len(items) - len(complete)} stories left out: an unknown type or no address")
     stories = []
-    for item in sorted(items, key=lambda i: parse_instagram_time(i["timestamp"]), reverse=True):
+    for item in sorted(complete, key=lambda i: parse_instagram_time(i["timestamp"]), reverse=True):
         published = parse_instagram_time(item["timestamp"])
         if published + STORY_LIFETIME <= now:
             continue
+        kind, source = _sources(item)[0]
+        url, width, height = (host(source, f"story-{item['id']}") if source else None) or (None, None, None)
         stories.append({
             "id": item["id"],
-            "type": "video" if item.get("media_type") == "VIDEO" else "image",
-            "thumbnailUrl": None,
-            "width": None,
-            "height": None,
+            "type": kind,
+            "thumbnailUrl": url,
+            "width": width,
+            "height": height,
             "permalink": item["permalink"],
             "publishedAt": iso_utc(published),
             "expiresAt": iso_utc(published + STORY_LIFETIME),
@@ -419,7 +424,7 @@ def visible_items(curated: dict, items: list[dict], today: datetime.date) -> lis
     hidden = [hidden_post(entry) for entry in curated.get("hiddenPosts") or []]
     fetched = {shortcode(item.get("permalink")) for item in items}
     for code in sorted({code for code, _ in hidden} - fetched) if items else []:
-        warn(f"hiddenPosts {code}: not among the fetched posts (older than the newest ~100, deleted, or a typing mistake)")
+        warn(f"hiddenPosts {code}: not among the fetched posts (very old, deleted, or a typing mistake)")
     gone = {code for code, after in hidden if after is None or today > after}
     return [item for item in items if shortcode(item.get("permalink")) not in gone]
 
@@ -433,7 +438,7 @@ def build_team(curated_team: list[dict], items: list[dict], host: Host) -> list[
         photo = None
         post = by_shortcode.get(shortcode(person.get("photoPost")) or "")
         if person.get("photoPost") and post is None and items:
-            # The Instagram API cannot look a post up by its link, so only fetched posts (the newest ~100) work.
+            # The Instagram API cannot look a post up by its link, so only fetched posts work.
             warn(f"team {person['id']}: photoPost is not among the fetched posts (too old or not the club's); no photo")
         sources = _sources(post) if post else []
         if sources and sources[0][1]:
@@ -445,8 +450,25 @@ def build_team(curated_team: list[dict], items: list[dict], host: Host) -> list[
             "role": dict(person["role"]),
             "photoUrl": photo,
             "instagram": person.get("instagram"),
+            "about": _localized(person.get("about")),
         })
     return team
+
+
+def build_gym(curated_gym: list[dict], items: list[dict], host: Host) -> list[dict]:
+    """The first picture of each listed post, in the order of curated.json. One that cannot be copied is left out."""
+    by_shortcode = {shortcode(item.get("permalink")): item for item in items}
+    gym = []
+    for entry in curated_gym:
+        sources = _sources(by_shortcode.get(entry["post"]) or {"media_type": "VIDEO"})
+        hosted = host(sources[0][1], f"gym-{entry['id']}") if sources and sources[0][1] else None
+        if hosted is None:
+            if items:
+                warn(f"gym {entry['id']}: no picture from post {entry['post']} (hidden, not among the fetched posts, or not copied); left out")
+            continue
+        url, width, height = hosted
+        gym.append({"id": entry["id"], "title": dict(entry["title"]), "imageUrl": url, "width": width, "height": height})
+    return gym
 
 
 def _website(me: dict | None, curated_value: str | None) -> str | None:
@@ -471,6 +493,10 @@ def check_curated(curated: dict) -> None:
             hidden_post(entry)
         except ValueError as error:
             raise CuratedError(f"curated.json hiddenPosts[{index}]: {error}") from None
+    for index, entry in enumerate(curated.get("gym") or []):
+        complete = isinstance(entry, dict) and set(entry) == {"id", "post", "title"} and isinstance(entry["title"], dict)
+        if not complete or not re.fullmatch(r"[\w-]+", str(entry["post"]), re.ASCII):
+            raise CuratedError(f'curated.json gym[{index}]: needs "id", "title" and "post", the short code of the post (the part after /p/ or /reel/)')
 
 
 def placeholder_markers(curated: dict) -> list[str]:
@@ -512,7 +538,8 @@ def build_snapshot(
     items = [item for page in media_pages for item in page.get("data", [])]
     team = build_team(curated.get("team", []), items, host)
     coaches = {person["instagram"].lower(): person["id"] for person in team if person.get("instagram")}
-    posts, instagram_notices = build_posts(visible_items(curated, items, today), host, today, coaches)
+    visible = visible_items(curated, items, today)
+    posts, instagram_notices = build_posts(visible, host, today, coaches)
     for mismatch in bio_mismatches((me or {}).get("biography"), curated):
         warn(f"{mismatch} (curated.json is published; fix whichever is wrong)")
 
@@ -573,8 +600,9 @@ def build_snapshot(
         },
         "notices": notices,
         "posts": posts,
-        "stories": build_stories((stories_page or {}).get("data", []), now),
+        "stories": build_stories((stories_page or {}).get("data", []), now, host),
         "team": team,
+        "gym": build_gym(curated.get("gym") or [], visible, host),
         "pricesValidFrom": curated.get("pricesValidFrom"),
         "prices": [_price(p) for p in curated.get("prices", [])],
         "rules": [
@@ -597,7 +625,7 @@ def _price(price: dict) -> dict:
 def semantic_errors(snapshot: dict) -> list[str]:
     """What JSON Schema cannot say: unique ids, notice → post and post → team links, date order."""
     errors = []
-    for section in ("notices", "posts", "stories", "team", "prices", "rules"):
+    for section in ("notices", "posts", "stories", "team", "gym", "prices", "rules"):
         ids = [entry["id"] for entry in snapshot.get(section, [])]
         duplicates = sorted({i for i in ids if ids.count(i) > 1})
         if duplicates:

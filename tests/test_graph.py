@@ -58,6 +58,7 @@ class GraphTest(unittest.TestCase):
             self.assertTrue(url.startswith(f"https://graph.facebook.com/{graph.API_VERSION}/{IG}"), url)
         self.assertEqual(fake.query(0)["fields"], [graph.PROFILE_FIELDS])
         self.assertEqual(fake.query(-1)["fields"], [graph.STORY_FIELDS])
+        self.assertTrue({"media_url", "thumbnail_url"} <= set(graph.STORY_FIELDS.split(",")), "the pictures of stories")
 
     def test_media_follows_paging_next_until_the_last_page(self):
         fake = FakeGraph()

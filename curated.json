@@ -118,6 +118,72 @@
       "after": "2026-04-13"
     }
   ],
+  "gym": [
+    {
+      "id": "overview",
+      "post": "C8jPvUcIYo3",
+      "title": {
+        "uk": "Тренажерна зона",
+        "en": "Machines and weights"
+      }
+    },
+    {
+      "id": "cable-station",
+      "post": "DKFTg-Lo2Q_",
+      "title": {
+        "uk": "Блокова станція",
+        "en": "Cable station"
+      }
+    },
+    {
+      "id": "dumbbells",
+      "post": "Dawq2QMstSe",
+      "title": {
+        "uk": "Гантелі",
+        "en": "Dumbbells"
+      }
+    },
+    {
+      "id": "leg-machine",
+      "post": "DAEIRFqIKM7",
+      "title": {
+        "uk": "Тренажер для ніг",
+        "en": "Leg machine"
+      }
+    },
+    {
+      "id": "crossfit",
+      "post": "DCghIaKoBaN",
+      "title": {
+        "uk": "Зона кросфіту",
+        "en": "CrossFit zone"
+      }
+    },
+    {
+      "id": "rowers",
+      "post": "Cst6FKnLnyA",
+      "title": {
+        "uk": "Гребні тренажери",
+        "en": "Rowing machines"
+      }
+    },
+    {
+      "id": "ski-erg",
+      "post": "C-j5kJ2ooRL",
+      "title": {
+        "uk": "Лижний тренажер",
+        "en": "Ski ergometer"
+      }
+    },
+    {
+      "id": "cardio",
+      "post": "C8Tm3i1IIzd",
+      "title": {
+        "uk": "Кардіозона",
+        "en": "Cardio zone"
+      }
+    }
+  ],
   "team": [],
   "pricesValidFrom": null,
   "prices": [

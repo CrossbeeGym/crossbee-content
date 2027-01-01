@@ -113,6 +113,18 @@
     { "post": "https://www.instagram.com/p/FIXTURE0010/?igsh=copied-link-query" },
     { "post": "FIXTURE0005", "after": "2026-12-27" }
   ],
+  "gym": [
+    {
+      "id": "strength",
+      "post": "FIXTURE0003",
+      "title": { "uk": "Силова зона (заглушка)", "en": "Strength zone (placeholder)" }
+    },
+    {
+      "id": "cardio",
+      "post": "FIXTURE0002",
+      "title": { "uk": "Кардіозона (заглушка)", "en": "Cardio zone (placeholder)" }
+    }
+  ],
   "team": [
     {
       "id": "coach-a",
@@ -129,6 +141,10 @@
         "it": "Capo allenatore (segnaposto)",
         "fr": "Coach principal (exemple)",
         "es": "Entrenador principal (de prueba)"
+      },
+      "about": {
+        "uk": "Перше звання (заглушка)\nДруге звання (заглушка)",
+        "en": "First title (placeholder)\nSecond title (placeholder)"
       },
       "instagram": "coach_a_placeholder",
       "photoPost": "https://www.instagram.com/reel/FIXTURE0003/?igsh=copied-link-query",

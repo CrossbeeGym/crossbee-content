@@ -129,7 +129,7 @@
       }
     },
     "stories": {
-      "description": "Optional (added after the first v1 sample; absent = []). Live Instagram stories, newest first. The app only rings the club avatar while a story has not passed expiresAt (a cached or bundled snapshot outlives it) and opens the club's Instagram profile on tap. thumbnailUrl, width, height and permalink are reserved: no screen shows a story.",
+      "description": "Optional (added after the first v1 sample; absent = []). Live Instagram stories of the club, newest first. The app shows a story only until its expiresAt (a cached or bundled snapshot outlives it).",
       "type": "array",
       "items": {
         "type": "object",
@@ -138,7 +138,7 @@
         "properties": {
           "id": { "$ref": "#/$defs/id" },
           "type": { "enum": ["image", "video"] },
-          "thumbnailUrl": { "$ref": "#/$defs/nullableUrl", "description": "Reserved: the pipeline publishes null (stills are not re-hosted while no screen shows a story). If ever filled: a re-hosted image or video still; null still means none." },
+          "thumbnailUrl": { "$ref": "#/$defs/nullableUrl", "description": "Re-hosted picture, or the still of a video (videos are not re-hosted: open the permalink). Null when it could not be copied and in snapshots before 2027-01-01: the app then only rings the club avatar." },
           "width": { "type": ["integer", "null"], "minimum": 1 },
           "height": { "type": ["integer", "null"], "minimum": 1 },
           "permalink": { "type": "string", "pattern": "^https://www\\.instagram\\.com/" },
@@ -159,7 +159,24 @@
           "name": { "$ref": "#/$defs/nonEmpty" },
           "role": { "$ref": "#/$defs/localized" },
           "photoUrl": { "$ref": "#/$defs/nullableUrl" },
-          "instagram": { "oneOf": [{ "$ref": "#/$defs/handle" }, { "type": "null" }] }
+          "instagram": { "oneOf": [{ "$ref": "#/$defs/handle" }, { "type": "null" }] },
+          "about": { "$ref": "#/$defs/nullableLocalized", "description": "Optional (added 2027-01-01; absent = null). Experience and titles, one per line." }
+        }
+      }
+    },
+    "gym": {
+      "description": "Optional (added 2027-01-01; absent = []). Pictures of the gym without people, in the order the app shows them.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "title", "imageUrl", "width", "height"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "title": { "$ref": "#/$defs/localized" },
+          "imageUrl": { "$ref": "#/$defs/url" },
+          "width": { "type": ["integer", "null"], "minimum": 1 },
+          "height": { "type": ["integer", "null"], "minimum": 1 }
         }
       }
     },

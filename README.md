@@ -25,7 +25,7 @@ caches images by URL, so a changed picture must get a new name.
 | `tests/` | `unittest` tests on the fixtures only (never on the live `curated.json`) |
 | `Makefile` | `make test`, `make dev-content`, `make serve-dev` (local dev snapshot, see "Real posts in a debug build") |
 | `build/` | Git-ignored output of `make dev-content` |
-| `.github/workflows/content.yml` | Three times a day, and on every change of `curated.json` or `pages/`: fetch → build → validate → deploy to Pages. Also keeps one issue open while new posts about hours or prices, or the profile's highlights, wait to be compared (see `factsCheckedOn` and `highlights`). To publish sooner: Actions → **content** → Run workflow |
+| `.github/workflows/content.yml` | Every two hours from morning to night, and on every change of `curated.json` or `pages/`: fetch → build → validate → deploy to Pages. Also keeps one issue open while new posts about hours or prices, or the profile's highlights, wait to be compared (see `factsCheckedOn` and `highlights`). To publish sooner: Actions → **content** → Run workflow |
 | `.github/workflows/token-health.yml` | Weekly: check the Instagram token (red run + issue when broken), refresh it only if it expires, keep the schedules enabled |
 
 ## Owner setup (once)
@@ -157,8 +157,8 @@ stays broken); it closes the issue by itself once the check is green again.
 | token-health fails at `gh secret set` (HTTP 403/401) | `SECRETS_PAT` expired or lacks *Secrets: write* | Step 4 |
 | content fails at "Fetch Instagram" | Token problem (see above) or Meta outage | The app keeps the last good snapshot; fix the token. Urgent `curated.json` change (a closure notice) meanwhile: Actions → content → Run workflow with **Instagram unticked** — publishes curated content only, so posts disappear from the app until the next normal run |
 | content fails at "Build and validate" | A mistake in `curated.json` (the message names the field), or a placeholder left | Fix the field; the push runs the workflow again |
-| Run summary warns "photoPost is not among the fetched posts" | The coach's photo post is older than the newest ~100 posts | Use a newer post of that person |
-| Run summary warns "hiddenPosts …: not among the fetched posts" | The post is older than the newest ~100 posts or was deleted (then remove the entry), or the short code has a typing mistake (then the post is still in the app) | Check the entry in `curated.json` |
+| Run summary warns "photoPost is not among the fetched posts" | The post was deleted, or is older than all the posts Instagram gives (about 150) | Use a newer post of that person |
+| Run summary warns "hiddenPosts …: not among the fetched posts" | The post was deleted (then remove the entry), or the short code has a typing mistake (then the post is still in the app) | Check the entry in `curated.json` |
 | The issue "Hours and prices: compare curated.json with Instagram" is open | The club posted about hours or prices after `factsCheckedOn`, or its highlights were not compared for a month | Do what the issue says (see "Editing `curated.json`"); the next run closes it |
 | The job **facts-alarm** is red | GitHub refused to open or close that issue | The snapshot is published all the same; the next run tries again |
 | Run summary warns "the Instagram bio says …" or "the phone in the Instagram bio differs" | The Instagram bio and `curated.json` disagree (hours or reception phone) | Fix whichever is wrong; the app always shows `curated.json` |
@@ -188,12 +188,15 @@ marker is an announcement at most: it never becomes a banner and never changes t
   in `curated.json` and the coach gave consent, the app links the post to the coach.
 - **Reels and videos**: the app shows the cover image with a play badge and opens the post in Instagram to play it
   (videos are never copied). Reels not shared to the feed are included too.
-- **Stories**: while a story is live (24 hours), the app rings the club avatar on Home; a tap opens the club's
-  Instagram profile, where the stories are. Story pictures are not copied: the snapshot only says that a story is live
-  and until when (the other story fields are reserved and stay empty).
+- **Stories**: while a story is live (24 hours), the app shows its picture on Home, for a video its still; the video plays on
+  Instagram. Instagram does not give stories that the club reshared from others. To take a story out of the app, delete it on
+  Instagram: the next run removes the picture, within two hours in the daytime and by about 6:30 after the last evening run. Sooner:
+  Actions → **content** → Run workflow. The app hides a story after its 24 hours by itself; the picture file goes with the
+  next successful run, so a broken token keeps the last ones on the site until it is repaired.
+  **Close Friends**: Meta does not say whether the API returns such stories. Before using them, post one and look at the app.
 
 The app gets the 30 newest posts, plus the newest post of each kind (so the schedule stays even after a month of
-daily WODs) and every notice that has not ended yet, from the newest ~100 posts. Posts in `hiddenPosts` are left out
+daily WODs) and every notice that has not ended yet, from all posts Instagram gives (about 150). Posts in `hiddenPosts` are left out
 first, so older ones take their place.
 
 **Notice dates**: one marker in the fixed form `[DD.MM–DD.MM]` (from–to, both days included) or `[DD.MM]` (one day):
@@ -236,11 +239,14 @@ first, so older ones take their place.
   Instagram. A coach's `photoPost` still works with a hidden post. The list is not in the snapshot, but this file is
   public: do not write here why a post is hidden (other fields than `post` and `after` are refused).
 - `team`: a person appears **only with `"consent": true`** (name and photo). `photoPost` = the link of one of the
-  club's Instagram posts that shows the person (Instagram → ⋯ → Copy link); its first image becomes the photo. Only
-  the newest ~100 posts can be found (the Instagram API cannot look a post up by its link): when the post is older,
-  the person has no photo and the run summary shows a warning. Set `consent` to `false` or remove the entry to take
+  club's Instagram posts that shows the person (Instagram → ⋯ → Copy link); its first image becomes the photo. When
+  the post was deleted, the person has no photo and the run summary shows a warning. `about` (optional text map): experience
+  and titles, one per line (`\n`). Set `consent` to `false` or remove the entry to take
   the name and photo down on the next run. `instagram` (handle without `@`, or `null`) links posts that `@mention`
   the coach.
+- `gym`: pictures for the tab "Зал", in this order (a post in `hiddenPosts` gives none). `post` is the short code of one of the club's posts (the part after `/p/` or
+  `/reel/`), `title` the text under the picture. The first picture of the post is used, for a video its cover. Choose
+  pictures without people.
 - `club.website`: when set, it wins over the Instagram profile's website (often a maps or link-in-bio share link).
 - `contacts.telegram`: the handle without `@`, or `null` (the app then shows no Telegram row).
 - `contacts.routeVideoUrl`: an `https://` link to the club's own video of the walk to the door, or `null`.
@@ -294,7 +300,7 @@ make serve-dev
 
 `make dev-content` runs `python3 -m pipeline.build dev`: it reads the token from `instagram.token` in
 `../crossbee-pass/local.properties` (`--local-properties` for another file; the token is never printed), fetches the
-profile, the newest ~100 posts and the live stories (GET only), merges them with `fixtures/curated.json` (fake hours,
+profile, all posts and the live stories (GET only), merges them with `fixtures/curated.json` (fake hours,
 team and prices; `--curated` for another file), copies the images, scales any wider than 1080 px down (macOS `sips`
 or ImageMagick), validates the result against the schema and writes `build/dev-content/v1/snapshot.json` + `v1/images/`.
 Every run starts from an empty `v1/`. `make serve-dev` serves that folder on `127.0.0.1:8000` (Ctrl-C stops it).

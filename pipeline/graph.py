@@ -21,10 +21,10 @@ MEDIA_FIELDS = (
     "id,caption,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp,is_shared_to_feed,"
     "children{id,media_type,media_url,thumbnail_url}"
 )
-# No media_url/thumbnail_url: story stills are not published (transform.build_stories).
-STORY_FIELDS = "id,media_type,media_product_type,permalink,timestamp"
+STORY_FIELDS = "id,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp"
 REQUIRED_PERMISSION = "instagram_basic"
-MAX_MEDIA_PAGES = 4
+# Every post the API gives (148 on 2027-01-01): photos of the gym and of coaches come from old ones too.
+MAX_MEDIA_PAGES = 12
 TIMEOUT_SECONDS = 30
 
 Get = Callable[[str], dict]
@@ -65,7 +65,7 @@ def fetch_profile(token: str, ig_user_id: str, get: Get = get_json) -> dict:
 
 
 def fetch_media_pages(token: str, ig_user_id: str, get: Get = get_json, max_pages: int = MAX_MEDIA_PAGES) -> list[dict]:
-    """The newest max_pages × 25 posts: older posts (and coach photos from them) are out of reach."""
+    """The newest max_pages × 25 posts."""
     pages = [get(_url(f"{ig_user_id}/media", token, fields=MEDIA_FIELDS, limit="25"))]
     while len(pages) < max_pages and pages[-1].get("paging", {}).get("next"):
         pages.append(get(pages[-1]["paging"]["next"]))

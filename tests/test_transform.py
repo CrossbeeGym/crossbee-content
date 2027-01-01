@@ -271,6 +271,8 @@ class BuildSnapshotTest(unittest.TestCase):
         self.assertIsNone(team[2]["photoUrl"])
         self.assertNotIn("consent", team[0])
         self.assertNotIn("photoPost", team[0])
+        self.assertEqual(team[0]["about"]["en"], "First title (placeholder)\nSecond title (placeholder)")
+        self.assertIsNone(team[1]["about"])
 
     def test_shortcode_from_copied_links(self):
         self.assertEqual(transform.shortcode("https://www.instagram.com/p/AbC_1-x/?igsh=xyz"), "AbC_1-x")
@@ -485,15 +487,57 @@ class BuildSnapshotTest(unittest.TestCase):
         self.assertEqual(snapshot["posts"], [])
         self.assertIn("reel/NOTHUMB/ has no media that could be copied", stderr.getvalue())
 
-    def test_stories_are_live_only_newest_first_and_no_still_is_copied(self):
+    def test_stories_are_live_only_newest_first_with_their_pictures(self):
         stories = self.build()["stories"]
         self.assertEqual([s["id"] for s in stories], ["17950000000000001", "17950000000000002", "17950000000000003"])
-        video, _, image = stories
+        video, without_picture, image = stories
         self.assertEqual((video["type"], image["type"]), ("video", "image"))
         self.assertEqual(video["expiresAt"], "2026-12-22T08:15:00Z")
-        for story in stories:
-            self.assertEqual((story["thumbnailUrl"], story["width"], story["height"]), (None, None, None), story["id"])
-        self.assertNotIn("story", " ".join(self.download.requested), "story media is not downloaded")
+        for story in (video, image):
+            self.assertEqual((story["thumbnailUrl"], story["width"], story["height"]),
+                             (f"images/{STUB_NAME('story-' + story['id'])}", 1080, 1350), story["id"])
+        self.assertEqual((without_picture["thumbnailUrl"], without_picture["width"], without_picture["height"]), (None, None, None))
+        copied = [url.split("/")[-1].split("?")[0] for url in self.download.requested if "story" in url]
+        self.assertEqual(copied, ["fixture_story_01_thumb.jpg", "fixture_story_03.jpg"], "no picture of an expired story")
+        self.assertTrue(all(".mp4" not in url for url in self.download.requested), "videos are never downloaded")
+
+    def test_gym_pictures_come_from_posts_in_the_listed_order(self):
+        data = curated()
+        title = {"uk": "Зал", "en": "Gym"}
+        data["gym"] = [{"id": "reel", "post": "FIXTURE0003", "title": title}, {"id": "gone", "post": "NOTTHERE", "title": title},
+                       {"id": "photo", "post": "FIXTURE0002", "title": title}]
+        with contextlib.redirect_stderr(io.StringIO()) as stderr:
+            gym = self.build(data=data)["gym"]
+        self.assertEqual(gym, [{"id": i, "title": title, "imageUrl": f"images/{STUB_NAME('gym-' + i)}", "width": 1080, "height": 1350}
+                               for i in ("reel", "photo")])
+        self.assertIn("gym gone: no picture from post NOTTHERE", stderr.getvalue())
+        reel, carousel = (next(i for i in load("media.json")["data"] if transform.shortcode(i["permalink"]) == code)
+                          for code in ("FIXTURE0003", "FIXTURE0002"))
+        self.assertEqual(self.download.requested.count(reel["thumbnail_url"]), 2 + 1, "news, coach photo, gym")
+        self.assertEqual(self.download.requested.count(carousel["children"]["data"][0]["media_url"]), 2, "news and gym: the first picture")
+
+    def test_a_hidden_post_gives_no_gym_picture(self):
+        data = curated()
+        data["gym"] = [{"id": "reel", "post": "FIXTURE0003", "title": {"uk": "Зал", "en": "Gym"}}]
+        data["hiddenPosts"] = [{"post": "FIXTURE0003"}]
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(self.build(data=data)["gym"], [])
+
+    def test_a_broken_story_never_stops_the_snapshot(self):
+        page = load("stories.json")
+        good = page["data"][0]
+        page["data"] = [good, {"id": "1"}, {**good, "id": "2", "media_type": "CAROUSEL_ALBUM"}]
+        with contextlib.redirect_stderr(io.StringIO()) as stderr:
+            stories = self.build(stories=page, download=StubDownload(failing=("story",)))["stories"]
+        self.assertEqual([(s["id"], s["thumbnailUrl"]) for s in stories], [(good["id"], None)])
+        self.assertIn("2 stories left out", stderr.getvalue())
+
+    def test_a_wrong_gym_entry_stops_the_build(self):
+        for entry in ("text", {"id": "a", "title": "a", "post": "A"}, {"id": "a", "title": {"uk": "a", "en": "a"}}, {"id": "a", "title": {}, "post": "https://www.instagram.com/p/A/"}):
+            data = curated()
+            data["gym"] = [entry]
+            with self.assertRaisesRegex(transform.CuratedError, r"gym\[0\]"):
+                self.build(data=data)
 
     def test_no_stories_response_is_an_empty_list(self):
         snapshot = self.build(stories=None)
