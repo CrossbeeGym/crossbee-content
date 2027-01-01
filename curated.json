@@ -238,15 +238,30 @@
       "name": "Світлана Міскевич",
       "nameLatin": "Svitlana Miskevych",
       "role": {
+        "uk": "Персональний тренер",
+        "en": "Personal trainer"
+      },
+      "about": {
+        "uk": "21 рік досвіду\nЧемпіонка Європи з жиму штанги\nРеабілітолог, вчитель фізичного виховання\nУчасниця Spartan, Race Nation і CrossFit, має сертифікати CrossFit\nТрейлранерка, дистанція 70 км",
+        "en": "21 years of experience\nEuropean bench press champion\nRehabilitation specialist, physical education teacher\nCompetes in Spartan, Race Nation and CrossFit, holds CrossFit certificates\nTrail runner, 70 km distance"
+      },
+      "instagram": "svitlanamiskevich",
+      "photoPost": "https://www.instagram.com/p/Ctq_Ce_oaN7/",
+      "consent": true
+    },
+    {
+      "id": "anastasiia-mekisa",
+      "name": "Анастасія Мекіса",
+      "nameLatin": "Anastasiia Mekisa",
+      "role": {
         "uk": "Тренер",
         "en": "Coach"
       },
       "about": {
-        "uk": "Чемпіонка України та Європи з жиму лежачи (WPA)\nУчасниця змагань з кросфіту, забігів Spartan і Race Nation\nПодолала трейли на 44, 52 і 100 км у 2026 році",
-        "en": "Ukrainian and European bench press champion (WPA)\nCompetes in CrossFit, Spartan and Race Nation\nFinished trail runs of 44, 52 and 100 km in 2026"
+        "uk": "7 років власного досвіду тренувань у залі\n5 років у легкій атлетиці, призерка обласних і всеукраїнських чемпіонатів\nОсвіта: «Фізична культура і спорт»",
+        "en": "7 years of own training experience in the gym\n5 years in athletics, medals at regional and national championships\nDegree in physical culture and sport"
       },
-      "instagram": "svitlanamiskevich",
-      "photoPost": "https://www.instagram.com/p/Ctq_Ce_oaN7/",
+      "instagram": "n_mekisa111",
       "consent": true
     },
     {
